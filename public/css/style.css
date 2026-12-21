@@ -821,3 +821,11 @@ body {
 .basemap-status { font: 10px var(--mono); background: #101b25; color: #c3d8e8; border: 1px solid #45596b; border-radius: 4px; padding: 5px 7px; }
 .basemap-status:not(:disabled) { cursor: pointer; }
 .basemap-status[hidden] { display: none !important; }
+
+/* Avoid intermediate canvas dimensions during expand/collapse. */
+.map-area { transition: none; }
+.map-instructions { bottom: 34px; }
+.map-area.expanded .map-submit-overlay-btn { bottom: 36px; }
+.map-area.expanded .map-instructions { bottom: 76px; }
+.leaflet-control-attribution { color: #d5dfdf !important; background: rgba(9,16,23,.9) !important; }
+.leaflet-control-attribution a { color: #a0e2d3 !important; }

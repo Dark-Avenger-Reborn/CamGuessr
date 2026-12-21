@@ -55,6 +55,7 @@ const WorldMap = (() => {
   // without WebGL. Never replace it with a blank/error canvas.
   function addBasemap(map) {
     addOutlineFallback(map);
+    const outlinePane = map.getPane('outlinePane');
     const pane = map.createPane('detailedMapPane');
     pane.style.zIndex = '200';
     pane.style.opacity = '0';
@@ -80,6 +81,7 @@ const WorldMap = (() => {
       clearTimeout(timeout);
       ready = false;
       pane.style.opacity = '0';
+      outlinePane.style.visibility = 'visible';
       if (credited) map.attributionControl?.removeAttribution(MAP_CREDIT);
       credited = false;
       const layer = current;
@@ -106,7 +108,7 @@ const WorldMap = (() => {
       gl.getExtension('WEBGL_lose_context')?.loseContext();
       showStatus('Loading detailed map…');
       const layer = L.maplibreGL({style: MAP_STYLE, pane:'detailedMapPane',
-        interactive:false, attributionControl:false, renderWorldCopies:false, maxPitch:0});
+        interactive:false, attributionControl:false, renderWorldCopies:true, minZoom:-1, maxPitch:0, padding:0});
       // If WebGL initialization throws partway through onAdd, Leaflet must
       // still be able to detach this layer and its event handlers safely.
       const remove = layer.onRemove;
@@ -118,6 +120,24 @@ const WorldMap = (() => {
       try {
         layer.addTo(map);
         const vector = layer.getMaplibreMap();
+        // Leaflet invalidation and GL canvas resizing must happen in the same
+        // frame when the map expands, shrinks, or rotates on mobile.
+        layer.on('remove', () => map.off('resize', resizeVector));
+        function resizeVector() {
+          requestAnimationFrame(() => {
+            if (removed || current !== layer) return;
+            const size = map.getSize();
+            const container = layer.getContainer();
+            container.style.width = size.x + 'px';
+            container.style.height = size.y + 'px';
+            L.DomUtil.setPosition(container,map.containerPointToLayerPoint([0,0]));
+            vector.resize();
+            const center=map.getCenter();
+            vector.jumpTo({center:[center.lng,center.lat],zoom:map.getZoom()-1});
+          });
+        }
+        map.on('resize', resizeVector);
+        resizeVector();
         timeout = setTimeout(() => fallback(layer), 18000);
         let errors = [];
         vector.on('error', () => {
@@ -131,6 +151,7 @@ const WorldMap = (() => {
           if (removed || layer !== current) return;
           clearTimeout(timeout);
           ready = true;
+          outlinePane.style.visibility = 'hidden';
           pane.style.opacity = '1';
           map.attributionControl?.addAttribution(MAP_CREDIT);
           credited = true;
@@ -172,7 +193,8 @@ const WorldMap = (() => {
       gameMap = L.map(el, {
         worldCopyJump: false,
         zoomControl: true,
-        minZoom: 1,
+        minZoom: 0,
+        zoomAnimation: false,
         maxZoom: 18
       });
       fitWorld(gameMap, false);
@@ -237,7 +259,8 @@ const WorldMap = (() => {
       resultMap = L.map(el, {
         worldCopyJump: false,
         zoomControl: true,
-        minZoom: 1,
+        minZoom: 0,
+        zoomAnimation: false,
         maxZoom: 18
       });
       addBasemap(resultMap);
@@ -374,7 +397,11 @@ const WorldMap = (() => {
 
   function refreshGameMapSize() {
     if (!gameMap) return;
-    setTimeout(() => gameMap.invalidateSize(), 0);
+    const overview=gameMap.getZoom()<=gameMap.getBoundsZoom([[-60,-180],[84,180]])+0.01;
+    requestAnimationFrame(()=>{
+      gameMap.invalidateSize({pan:true,animate:false});
+      if(overview) fitWorld(gameMap,false);
+    });
   }
 
   return {
