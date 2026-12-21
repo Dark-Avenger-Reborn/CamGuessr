@@ -6,7 +6,8 @@
   <title>CamGuessr</title>
   <meta name="description" content="Guess where public street and weather camera snapshots were taken. A free, open-source geography challenge for solo play and friends.">
   <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="/vendor/maplibre/maplibre-gl.css?v=5.19.0">
+  <link rel="stylesheet" href="css/style.css?v=4.0.1">
 </head>
 <body>
 
@@ -35,7 +36,7 @@
     </button>
   </div>
 
-  <div class="ver-tag" id="ver-tag" style="display:none;">CamGuessr 4.0 · <a href="https://github.com/Dark-Avenger-Reborn/CamGuessr" target="_blank" rel="noopener noreferrer">Open source on GitHub</a></div>
+  <div class="ver-tag" id="ver-tag" style="display:none;">CamGuessr 4.0.1 · <a href="https://github.com/Dark-Avenger-Reborn/CamGuessr" target="_blank" rel="noopener noreferrer">Open source on GitHub</a></div>
 </div>
 
 <!-- ══════════════════ HOW TO PLAY ══════════════════ -->
@@ -372,7 +373,9 @@
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/vendor/leaflet/leaflet.js" crossorigin=""></script>
-<script src="js/map.js"></script>
+<script src="/vendor/maplibre/maplibre-gl.js?v=5.19.0"></script>
+<script src="/vendor/maplibre-leaflet/leaflet-maplibre-gl.js?v=0.1.4"></script>
+<script src="js/map.js?v=4.0.1"></script>
 <script src="js/ui.js"></script>
 <script src="js/game.js"></script>
 <script src="js/mp.js"></script>

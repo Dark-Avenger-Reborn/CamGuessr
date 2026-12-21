@@ -20,12 +20,14 @@ function createGameServer({catalog, frameLoader, reviewMs = 10000} = {}) {
   const token = () => randomBytes(16).toString('hex');
   app.disable('x-powered-by');
   app.use('/vendor/leaflet',express.static(path.join(__dirname,'../node_modules/leaflet/dist')));
+  app.use('/vendor/maplibre',express.static(path.join(__dirname,'../node_modules/maplibre-gl/dist')));
+  app.use('/vendor/maplibre-leaflet',express.static(path.join(__dirname,'../node_modules/@maplibre/maplibre-gl-leaflet/dist')));
   const atlas=require('world-atlas/countries-110m.json');
   const outlines=require('topojson-client').feature(atlas,atlas.objects.countries);
   app.get('/api/world-outline',(_req,res)=>res.set('Cache-Control','public, max-age=86400').json(outlines));
   app.use(express.static(path.join(__dirname,'../public')));
   app.get('/api/cameras/meta',(_req,res)=>res.json({total:cameras.length,countries:new Set(cameras.map(c=>c.country)).size,hasWindyKey:Boolean(key)}));
-  app.get('/api/health',(_req,res)=>res.json({status:'ok',version:'4.0.0',eligibleCameras:cameras.length, rooms:rooms.size}));
+  app.get('/api/health',(_req,res)=>res.json({status:'ok',version:require('../package.json').version,eligibleCameras:cameras.length, rooms:rooms.size}));
   // No location, upstream URL, provider ID or future round answer is exposed here.
   app.get('/api/frame/:id',(req,res)=>{
     const frame=frames.get(req.params.id);
@@ -190,6 +192,6 @@ function createGameServer({catalog, frameLoader, reviewMs = 10000} = {}) {
 if(require.main===module){
   const port=process.env.PORT||3000;
   const game=createGameServer();
-  game.server.listen(port,()=>console.log('CamGuessr 4.0 listening on '+port));
+  game.server.listen(port,()=>console.log('CamGuessr 4.0.1 listening on '+port));
 }
 module.exports={createGameServer};

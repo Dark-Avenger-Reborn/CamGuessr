@@ -47,7 +47,7 @@ npm start
 # Open http://localhost:3000
 ```
 
-For development, use `npm run dev`. Run `npm test` for integration and rules tests. Leaflet and Natural Earth country outlines are served locally; detailed CARTO map tiles require an internet connection. The country outline fallback remains usable if tile requests fail.
+For development, use `npm run dev`. Run `npm test` for integration and rules tests. Leaflet, MapLibre GL and Natural Earth country outlines are served locally. The detailed OpenStreetMap-based basemap uses [OpenFreeMap](https://openfreemap.org/) (no key required). The country outline remains usable when detailed map requests fail or WebGL is unavailable. If needed, select “Outline map · retry” to retry the detailed map.
 
 ### Camera sources
 

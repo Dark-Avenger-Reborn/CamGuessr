@@ -815,3 +815,9 @@ body {
 .mp-players-overlay {bottom:36px;}
 .result-source {display:inline-block;font-size:12px;margin-top:9px;}
 .result-source[hidden] {display:none;}
+
+/* The country outline remains visible while the detailed vector map initializes. */
+.leaflet-gl-layer { position: absolute; pointer-events: none; }
+.basemap-status { font: 10px var(--mono); background: #101b25; color: #c3d8e8; border: 1px solid #45596b; border-radius: 4px; padding: 5px 7px; }
+.basemap-status:not(:disabled) { cursor: pointer; }
+.basemap-status[hidden] { display: none !important; }

@@ -6,12 +6,10 @@ const WorldMap = (() => {
   const MARKER_COLORS = ['#ffaa00', '#00aaff', '#ff44aa', '#aa00ff', '#00ffcc', '#ff8800', '#44ff00', '#ff0044'];
 
   let gameMap = null;
-  let gameTileLayer = null;
   let gameGuessMarker = null;
   let gameClickHandler = null;
 
   let resultMap = null;
-  let resultTileLayer = null;
   let resultLayerGroup = null;
   let resultContainerId = null;
 
@@ -25,9 +23,11 @@ const WorldMap = (() => {
   function addOutlineFallback(map) {
     const pane=map.createPane('outlinePane');
     pane.style.zIndex='150';
-    if(!outlinesPromise)outlinesPromise=fetch('/api/world-outline').then(r=>{if(!r.ok)throw Error('Map unavailable');return r.json();});
+    if(!outlinesPromise)outlinesPromise=fetch('/api/world-outline').then(r=>{if(!r.ok)throw Error('Map unavailable');return r.json();}).catch(error=>{outlinesPromise=null;throw error;});
+    let removed=false;
+    map.once('unload',()=>{removed=true;});
     outlinesPromise.then(data=>{
-      if(!map.getContainer().isConnected)return;
+      if(removed || !map.getContainer().isConnected)return;
       // Natural Earth has rings that straddle the antimeridian. Unwrap each
       // polygon before Leaflet projection so it does not draw across the globe.
       const fixed={type:'FeatureCollection',features:data.features.filter(f=>f.properties?.name!=='Antarctica').map(f=>{
@@ -47,14 +47,100 @@ const WorldMap = (() => {
     }).catch(()=>{});
   }
 
-  function createTileLayer() {
-      return L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      maxZoom: 19,
-      minZoom: 1,
-      noWrap: true,
-        subdomains: 'abcd',
-        attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
-    });
+  const MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
+  const MAP_CREDIT = '<a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>';
+
+  // The locally hosted country outline is independent of the vector service.
+  // Keep it visible until the detailed map has rendered, including on browsers
+  // without WebGL. Never replace it with a blank/error canvas.
+  function addBasemap(map) {
+    addOutlineFallback(map);
+    const pane = map.createPane('detailedMapPane');
+    pane.style.zIndex = '200';
+    pane.style.opacity = '0';
+    pane.style.pointerEvents = 'none';
+    let current = null, timeout = null, removed = false, credited = false, ready = false;
+    const status = L.control({position:'topleft'});
+    let button;
+    status.onAdd = () => {
+      button = L.DomUtil.create('button', 'basemap-status');
+      button.type = 'button';
+      L.DomEvent.disableClickPropagation(button);
+      L.DomEvent.on(button, 'click', () => start());
+      return button;
+    };
+    status.addTo(map);
+    function showStatus(text, retry=false) {
+      button.hidden = false;
+      button.disabled = !retry;
+      button.textContent = text;
+      button.title = retry ? 'Retry loading detailed streets and place names' : text;
+    }
+    function dropLayer() {
+      clearTimeout(timeout);
+      ready = false;
+      pane.style.opacity = '0';
+      if (credited) map.attributionControl?.removeAttribution(MAP_CREDIT);
+      credited = false;
+      const layer = current;
+      current = null;
+      if(layer && map.hasLayer(layer)) {
+        try { map.removeLayer(layer); } catch (error) { console.warn('Map layer cleanup:', error); }
+      }
+    }
+    function fallback(layer) {
+      if (removed || layer !== current) return;
+      dropLayer();
+      showStatus('Outline map · retry', true);
+    }
+    function start() {
+      if (removed || current) return;
+      if (!window.maplibregl || typeof L.maplibreGL !== 'function') {
+        showStatus('Country outline map');
+        return;
+      }
+      // Avoid creating a MapLibre layer on devices without a working WebGL2 context.
+      let gl;
+      try { gl = document.createElement('canvas').getContext('webgl2'); } catch (_) {}
+      if (!gl) { showStatus('Country outline map'); return; }
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      showStatus('Loading detailed map…');
+      const layer = L.maplibreGL({style: MAP_STYLE, pane:'detailedMapPane',
+        interactive:false, attributionControl:false, renderWorldCopies:false, maxPitch:0});
+      // If WebGL initialization throws partway through onAdd, Leaflet must
+      // still be able to detach this layer and its event handlers safely.
+      const remove = layer.onRemove;
+      layer.onRemove = function(owner) {
+        if (this.getMaplibreMap()) remove.call(this, owner);
+        else this.getContainer()?.remove();
+      };
+      current = layer;
+      try {
+        layer.addTo(map);
+        const vector = layer.getMaplibreMap();
+        timeout = setTimeout(() => fallback(layer), 18000);
+        let errors = [];
+        vector.on('error', () => {
+          const now = Date.now();
+          errors = errors.filter(t => now-t < 5000);
+          errors.push(now);
+          if (!ready || errors.length >= 3) setTimeout(() => fallback(layer),0);
+        });
+        vector.on('webglcontextlost', () => setTimeout(() => fallback(layer),0));
+        vector.once('load', () => {
+          if (removed || layer !== current) return;
+          clearTimeout(timeout);
+          ready = true;
+          pane.style.opacity = '1';
+          map.attributionControl?.addAttribution(MAP_CREDIT);
+          credited = true;
+          button.hidden = true;
+        });
+      } catch (error) { console.warn('Detailed map unavailable:', error); fallback(layer); }
+    }
+    showStatus('Country outline map');
+    map.once('unload', () => { removed=true; clearTimeout(timeout); current=null; });
+    map.whenReady(start);
   }
 
   function fitWorld(map, animate = false) {
@@ -89,10 +175,8 @@ const WorldMap = (() => {
         minZoom: 1,
         maxZoom: 18
       });
-      addOutlineFallback(gameMap);
-      gameTileLayer = createTileLayer();
-      gameTileLayer.addTo(gameMap);
       fitWorld(gameMap, false);
+      addBasemap(gameMap);
     }
 
     if (gameClickHandler) {
@@ -146,7 +230,6 @@ const WorldMap = (() => {
     if (resultMap && resultContainerId && resultContainerId !== containerId) {
       resultMap.remove();
       resultMap = null;
-      resultTileLayer = null;
       resultLayerGroup = null;
     }
 
@@ -157,9 +240,7 @@ const WorldMap = (() => {
         minZoom: 1,
         maxZoom: 18
       });
-      addOutlineFallback(resultMap);
-      resultTileLayer = createTileLayer();
-      resultTileLayer.addTo(resultMap);
+      addBasemap(resultMap);
       resultContainerId = containerId;
     }
 

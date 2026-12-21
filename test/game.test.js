@@ -94,3 +94,19 @@ test('exact Windy ID queried rather than substituting nearby cameras',async()=>{
   });
   assert.equal((await loader(c)).type,'image/jpeg');assert.ok(calls[0].includes('webcamIds='+id));assert.ok(!calls[0].includes('nearby='));
 });
+
+
+test('key-free detailed map assets and same-origin country fallback are available',async t=>{
+  const {base}=await setup(t);
+  const page=await (await fetch(base+'/')).text();
+  assert.match(page,/js\/map\.js\?v=4\.0\.1/);
+  const resources=['/vendor/leaflet/leaflet.js','/vendor/maplibre/maplibre-gl.js','/vendor/maplibre/maplibre-gl.css','/vendor/maplibre-leaflet/leaflet-maplibre-gl.js','/js/map.js'];
+  for (const path of resources) assert.equal((await fetch(base+path)).status,200,path);
+  const script=await (await fetch(base+'/js/map.js')).text();
+  assert.match(script,/https:\/\/tiles\.openfreemap\.org\/styles\/liberty/);
+  assert.doesNotMatch(script,/cartocdn\.com/);
+  const outline=await (await fetch(base+'/api/world-outline')).json();
+  assert.equal(outline.type,'FeatureCollection');
+  assert.ok(outline.features.length>160);
+  assert.equal((await (await fetch(base+'/api/health')).json()).version,'4.0.1');
+});
