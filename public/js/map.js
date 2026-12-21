@@ -82,6 +82,7 @@ const WorldMap = (() => {
       ready = false;
       pane.style.opacity = '0';
       outlinePane.style.visibility = 'visible';
+      map.getContainer().classList.remove('detailed-map-ready');
       if (credited) map.attributionControl?.removeAttribution(MAP_CREDIT);
       credited = false;
       const layer = current;
@@ -108,7 +109,7 @@ const WorldMap = (() => {
       gl.getExtension('WEBGL_lose_context')?.loseContext();
       showStatus('Loading detailed map…');
       const layer = L.maplibreGL({style: MAP_STYLE, pane:'detailedMapPane',
-        interactive:false, attributionControl:false, renderWorldCopies:true, minZoom:-1, maxPitch:0, padding:0});
+        interactive:false, attributionControl:false, renderWorldCopies:false, minZoom:-1, maxPitch:0, padding:0});
       // If WebGL initialization throws partway through onAdd, Leaflet must
       // still be able to detach this layer and its event handlers safely.
       const remove = layer.onRemove;
@@ -152,6 +153,7 @@ const WorldMap = (() => {
           clearTimeout(timeout);
           ready = true;
           outlinePane.style.visibility = 'hidden';
+          map.getContainer().classList.add('detailed-map-ready');
           pane.style.opacity = '1';
           map.attributionControl?.addAttribution(MAP_CREDIT);
           credited = true;
@@ -194,6 +196,9 @@ const WorldMap = (() => {
         worldCopyJump: false,
         zoomControl: true,
         minZoom: 0,
+        zoomSnap: 0.25,
+        maxBounds: [[-85.05112878,-180],[85.05112878,180]],
+        maxBoundsViscosity: 1,
         zoomAnimation: false,
         maxZoom: 18
       });
@@ -260,6 +265,9 @@ const WorldMap = (() => {
         worldCopyJump: false,
         zoomControl: true,
         minZoom: 0,
+        zoomSnap: 0.25,
+        maxBounds: [[-85.05112878,-180],[85.05112878,180]],
+        maxBoundsViscosity: 1,
         zoomAnimation: false,
         maxZoom: 18
       });

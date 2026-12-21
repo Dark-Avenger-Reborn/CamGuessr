@@ -829,3 +829,5 @@ body {
 .map-area.expanded .map-instructions { bottom: 76px; }
 .leaflet-control-attribution { color: #d5dfdf !important; background: rgba(9,16,23,.9) !important; }
 .leaflet-control-attribution a { color: #a0e2d3 !important; }
+
+.leaflet-container.detailed-map-ready { background: #a3bdfc; }

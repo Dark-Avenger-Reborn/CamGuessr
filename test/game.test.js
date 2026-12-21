@@ -99,7 +99,7 @@ test('exact Windy ID queried rather than substituting nearby cameras',async()=>{
 test('key-free detailed map assets and same-origin country fallback are available',async t=>{
   const {base}=await setup(t);
   const page=await (await fetch(base+'/')).text();
-  assert.match(page,/js\/map\.js\?v=4\.0\.2/);
+  assert.match(page,/js\/map\.js\?v=4\.0\.3/);
   const resources=['/vendor/leaflet/leaflet.js','/vendor/maplibre/maplibre-gl.js','/vendor/maplibre/maplibre-gl.css','/vendor/maplibre-leaflet/leaflet-maplibre-gl.js','/js/map.js'];
   for (const path of resources) assert.equal((await fetch(base+path)).status,200,path);
   const script=await (await fetch(base+'/js/map.js')).text();
@@ -108,5 +108,5 @@ test('key-free detailed map assets and same-origin country fallback are availabl
   const outline=await (await fetch(base+'/api/world-outline')).json();
   assert.equal(outline.type,'FeatureCollection');
   assert.ok(outline.features.length>160);
-  assert.equal((await (await fetch(base+'/api/health')).json()).version,'4.0.2');
+  assert.equal((await (await fetch(base+'/api/health')).json()).version,'4.0.3');
 });

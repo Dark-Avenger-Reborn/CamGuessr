@@ -1,6 +1,6 @@
 {
   "name": "camguessr",
-  "version": "4.0.2",
+  "version": "4.0.3",
   "description": "Open-source geography guessing game using public webcam snapshots",
   "main": "server/index.js",
   "scripts": {

@@ -192,6 +192,6 @@ function createGameServer({catalog, frameLoader, reviewMs = 10000} = {}) {
 if(require.main===module){
   const port=process.env.PORT||3000;
   const game=createGameServer();
-  game.server.listen(port,()=>console.log('CamGuessr 4.0.2 listening on '+port));
+  game.server.listen(port,()=>console.log('CamGuessr 4.0.3 listening on '+port));
 }
 module.exports={createGameServer};
