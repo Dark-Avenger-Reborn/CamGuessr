@@ -22,6 +22,8 @@ function createGameServer({catalog, frameLoader, reviewMs = 10000} = {}) {
   app.use('/vendor/leaflet',express.static(path.join(__dirname,'../node_modules/leaflet/dist')));
   app.use('/vendor/maplibre',express.static(path.join(__dirname,'../node_modules/maplibre-gl/dist')));
   app.use('/vendor/maplibre-leaflet',express.static(path.join(__dirname,'../node_modules/@maplibre/maplibre-gl-leaflet/dist')));
+  app.use('/vendor/fonts/share-tech-mono',express.static(path.join(__dirname,'../node_modules/@fontsource/share-tech-mono')));
+  app.use('/vendor/fonts/orbitron',express.static(path.join(__dirname,'../node_modules/@fontsource/orbitron')));
   const atlas=require('world-atlas/countries-110m.json');
   const outlines=require('topojson-client').feature(atlas,atlas.objects.countries);
   app.get('/api/world-outline',(_req,res)=>res.set('Cache-Control','public, max-age=86400').json(outlines));
@@ -192,6 +194,6 @@ function createGameServer({catalog, frameLoader, reviewMs = 10000} = {}) {
 if(require.main===module){
   const port=process.env.PORT||3000;
   const game=createGameServer();
-  game.server.listen(port,()=>console.log('CamGuessr 4.0.3 listening on '+port));
+  game.server.listen(port,()=>console.log('CamGuessr 4.1.0 listening on '+port));
 }
 module.exports={createGameServer};

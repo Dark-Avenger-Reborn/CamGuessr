@@ -8,7 +8,7 @@ CamGuessr is an independent, free and open-source geography guessing game. Inste
 
 1. Choose solo or create a multiplayer room. The default is five 60-second rounds and 500 hint credits. Solo and multiplayer support configurable rounds, time and credits.
 2. A camera snapshot is checked before the round opens. Everyone in a multiplayer room sees the same fixed frame. Images can be delayed or daylight snapshots; this is not continuous live video.
-3. Pan/zoom the map, click or tap to place a pin, then lock it in. You can revise the pin until submission. If the timer expires, the latest pin is scored; no pin scores zero.
+3. Click or tap the map preview to open the full map. Pan/zoom, place a pin, then lock it in. You can revise the pin until submission. If the timer expires, the latest pin is scored; no pin scores zero.
 4. You can purchase up to three progressively specific hints per round. Your remaining credits carry over between rounds, with no automatic replenishment.
 5. Review the actual location, distance and score. Solo players continue when ready; multiplayer waits for the others and displays the reveal for 10 seconds. The final summary shows all completed rounds.
 

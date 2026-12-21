@@ -4,24 +4,25 @@ const Game = (() => {
     guessLat:null,guessLon:null,submitted:true,cluesRevealed:0,hintCosts:[],mapExpanded:false,loading:true,roundResults:[]};
   let mapInitialized=false, imageGeneration=0, pendingHint=false;
   const $=id=>document.getElementById(id);
-  function updateSubmit(disabled,text='Lock in guess'){
+  function updateSubmit(disabled,text='LOCK IN GUESS'){
     for(const id of ['submit-btn','map-submit-overlay-btn']){ $(id).disabled=disabled;$(id).textContent=text; }
   }
   function setMapExpanded(expanded){
     state.mapExpanded=expanded;
     $('map-area').classList.toggle('expanded',expanded);
     $('map-expand-backdrop').classList.toggle('show',expanded);
-    $('map-expand-btn').textContent=expanded?'Close map':'Expand map';
-    $('map-expand-btn').setAttribute('aria-expanded',String(expanded));
+    $('map-preview-trigger').setAttribute('aria-expanded',String(expanded));
     if(mapInitialized)WorldMap.refreshGameMapSize();
+    if(expanded) $('map-close-btn').focus({preventScroll:true});
   }
   function initMap(){
     if(mapInitialized)return;
     WorldMap.initGameMap('world-map',({lat,lon})=>{
+      if(!state.mapExpanded){setMapExpanded(true);return false;}
       if(state.submitted||state.loading)return false;
       state.guessLat=lat;state.guessLon=lon;
       $('selected-coords').textContent=`${lat.toFixed(2)}°, ${lon.toFixed(2)}°`;
-      $('map-instructions').textContent='Pin placed • click again to move it';
+      $('map-instructions').textContent=`PIN: ${lat.toFixed(2)}°, ${lon.toFixed(2)}°`;
       updateSubmit(false);
       MP.socket?.emit('draftGuess',{lat,lon,round:state.round});
       return true;
@@ -49,7 +50,7 @@ const Game = (() => {
   function startSinglePlayer(){
     state.mode='sp';
     const settings={rounds:Number($('sp-rounds').value),roundSeconds:Number($('sp-seconds').value),startingCredits:Number($('sp-credits').value)};
-    MP.startSolo($('sp-name-input').value,settings);
+    MP.startSolo('SOLO',settings);
   }
   function roundLoading(data){
     imageGeneration++;state.loading=true;state.submitted=true;state.round=data.round;state.totalRounds=data.totalRounds;
@@ -57,14 +58,14 @@ const Game = (() => {
     UI.showScreen('game-screen');
     $('game-chat-section').style.display=state.mode==='mp'?'flex':'none';
     $('mp-players-overlay').style.display='none';
-    setMapExpanded(false);updateSubmit(true,'Finding camera…');
+    setMapExpanded(false);$('map-instructions').textContent='FINDING CAMERA…';updateSubmit(true,'Finding camera…');
     $('buy-clue-btn').disabled=true;
     $('clues-container').replaceChildren();
     $('selected-coords').textContent='Waiting for an available camera';
     $('round-display').textContent=`${state.round+1}/${state.totalRounds}`;
-    $('camera-img').style.display='none';$('cam-loading').style.display='block';$('cam-overlay').style.display='none';
+    $('camera-img').style.display='none';$('cam-loading').style.display='block';
     $('load-text').textContent='Finding a playable camera…';
-    $('load-ticker').textContent='Checking public snapshots; unavailable cameras are skipped.';
+    $('load-ticker').textContent='';
     $('timer-display').textContent='—';$('timer-bar').style.width='100%';
     try{initMap();WorldMap.clearGameGuess();}catch(e){UI.toast('Map library unavailable. Refresh to retry.','err',6000);}
   }
@@ -78,22 +79,20 @@ const Game = (() => {
     $('round-display').textContent=`${round+1}/${total}`; $('credits-display').textContent=state.credits;
     $('score-display').textContent=state.score; $('clues-container').replaceChildren();
     $('selected-coords').textContent='Place your pin on the map';
-    $('map-instructions').textContent='Zoom, pan and click to place a pin';
+    $('map-instructions').textContent='ZOOM / PAN / PLACE PIN';
     updateSubmit(true);updateHintButton();
     $('round-dots').replaceChildren();
     for(let i=0;i<total;i++){const dot=document.createElement('div');dot.className='round-dot'+(i<round?' done':i===round?' current':'');$('round-dots').append(dot);}
     try {initMap();WorldMap.clearGameGuess();WorldMap.resetGameMapView();} catch { UI.toast('Map could not load. Refresh the page to retry.','err',6000); }
     updateTimerUI(timeLeft,duration);
     const img=$('camera-img');
-    $('cam-loading').style.display='block';img.style.display='none';$('cam-overlay').style.display='none';
-    $('load-text').textContent='Opening camera snapshot…';$('load-ticker').textContent='Same fixed frame for every player.';
-    $('cam-id-label').textContent=`CAMERA ${round+1}`;
-    $('frame-status').textContent=camera.source||'Provider snapshot';
+    $('cam-loading').style.display='block';img.style.display='none';
+    $('load-text').textContent='Opening camera snapshot…';$('load-ticker').textContent='';
     const loaded=()=>{
       if(imageGeneration!==generation||state.submitted)return;
       if(!img.naturalWidth)return failed();
       state.loading=false;
-      $('cam-loading').style.display='none';img.style.display='block';$('cam-overlay').style.display='block';
+      $('cam-loading').style.display='none';img.style.display='block';
       updateHintButton();
     };
     let attempts=0;
@@ -142,7 +141,7 @@ const Game = (() => {
     UI.showScreen('result-screen');
     $('result-leaderboard').style.display='none';
     const header=$('result-header');
-    header.textContent=me.dist===null?'No guess':me.pts>=4000?'Excellent guess':me.pts>=2000?'Solid round':me.pts>=500?'In the ballpark':'Way off';
+    header.textContent=me.dist===null?'[ NO GUESS ]':me.pts>=4000?'[ PRECISE GUESS ]':me.pts>=2000?'[ SOLID ROUND ]':me.pts>=500?'[ NOT BAD ]':'[ WAY OFF ]';
     header.className='result-header '+(me.pts>=4000?'great':me.pts>=500?'ok':'fail');
     WorldMap.drawResultMap('result-map',{guess:me.guess,actual:cam});
     $('res-distance').textContent=me.dist===null?'No guess':me.dist.toLocaleString()+' km';
@@ -178,5 +177,5 @@ const Game = (() => {
   function leave(){
     stopRound();MP.leaveRoom();UI.showScreen('boot-screen');
   }
-  return {state,startSinglePlayer,roundLoading,mpLoadRound,mpTimerTick,buyClue,clueGranted,submitGuess,stopRound,result,nextRound,showFinalSP,leave,toggleMapExpanded:()=>setMapExpanded(!state.mapExpanded)};
+  return {state,startSinglePlayer,roundLoading,mpLoadRound,mpTimerTick,buyClue,clueGranted,submitGuess,stopRound,result,nextRound,showFinalSP,leave,toggleMapExpanded:(expanded)=>setMapExpanded(typeof expanded==='boolean'?expanded:!state.mapExpanded)};
 })();

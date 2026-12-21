@@ -40,20 +40,21 @@ const WorldMap = (() => {
           const copies=[centered];if(max-shift>180)copies.push(centered.map(r=>r.map(([lon,lat])=>[lon-360,lat])));if(min-shift< -180)copies.push(centered.map(r=>r.map(([lon,lat])=>[lon+360,lat])));return copies;
         });return {...f,geometry:{type:'MultiPolygon',coordinates:unwrapped}};
       })};
-      if(map.attributionControl)map.attributionControl.addAttribution('Natural Earth');
-      L.geoJSON(fixed,{pane:'outlinePane',style:{color:'#72899d',weight:0.8,fillColor:'#2c4658',fillOpacity:1},onEachFeature:(feature,layer)=>{
+      if(map.attributionControl && !map.getContainer().classList.contains('detailed-map-ready'))map.attributionControl.addAttribution('Natural Earth');
+      L.geoJSON(fixed,{pane:'outlinePane',style:{color:'#6c9b77',weight:0.8,fillColor:'#203729',fillOpacity:1},onEachFeature:(feature,layer)=>{
         const label=document.createElement('span');label.textContent=feature.properties?.name||'';layer.bindTooltip(label);
       }}).addTo(map);
     }).catch(()=>{});
   }
 
-  const MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
-  const MAP_CREDIT = '<a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>';
+  const MAP_STYLE = 'https://tiles.openfreemap.org/styles/dark';
+  const MAP_CREDIT = '<a href="https://openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>';
 
   // The locally hosted country outline is independent of the vector service.
   // Keep it visible until the detailed map has rendered, including on browsers
   // without WebGL. Never replace it with a blank/error canvas.
   function addBasemap(map) {
+    map.attributionControl?.setPrefix(false);
     addOutlineFallback(map);
     const outlinePane = map.getPane('outlinePane');
     const pane = map.createPane('detailedMapPane');
@@ -84,6 +85,7 @@ const WorldMap = (() => {
       outlinePane.style.visibility = 'visible';
       map.getContainer().classList.remove('detailed-map-ready');
       if (credited) map.attributionControl?.removeAttribution(MAP_CREDIT);
+      if(credited) map.attributionControl?.addAttribution('Natural Earth');
       credited = false;
       const layer = current;
       current = null;
@@ -155,6 +157,7 @@ const WorldMap = (() => {
           outlinePane.style.visibility = 'hidden';
           map.getContainer().classList.add('detailed-map-ready');
           pane.style.opacity = '1';
+          map.attributionControl?.removeAttribution('Natural Earth');
           map.attributionControl?.addAttribution(MAP_CREDIT);
           credited = true;
           button.hidden = true;

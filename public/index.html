@@ -7,16 +7,27 @@
   <meta name="description" content="Guess where public street and weather camera snapshots were taken. A free, open-source geography challenge for solo play and friends.">
   <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="/vendor/maplibre/maplibre-gl.css?v=5.19.0">
-  <link rel="stylesheet" href="css/style.css?v=4.0.3">
+  <link rel="stylesheet" href="/vendor/fonts/share-tech-mono/latin-400.css">
+  <link rel="stylesheet" href="/vendor/fonts/orbitron/latin-400.css">
+  <link rel="stylesheet" href="/vendor/fonts/orbitron/latin-700.css">
+  <link rel="stylesheet" href="/vendor/fonts/orbitron/latin-900.css">
+  <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
+  <link rel="stylesheet" href="css/style.css?v=4.1.0">
 </head>
 <body>
+<div class="scanline" aria-hidden="true"></div>
 
 <!-- ══════════════════ BOOT / MENU ══════════════════ -->
 <div id="boot-screen" class="screen active">
   <div class="logo-block">
-    <div class="brand"><span class="brand-mark" aria-hidden="true">◎</span> CAMGUESSR</div>
-    <h1 class="game-title">One camera. Anywhere in the world.</h1>
-    <p class="game-subtitle">Read the scene. Drop a pin. See how close you get.</p>
+    <pre class="logo-ascii" aria-hidden="true">██████╗  █████╗ ███╗   ███╗ ██████╗ ██╗   ██╗███████╗███████╗███████╗██████╗
+██╔════╝ ██╔══██╗████╗ ████║██╔════╝ ██║   ██║██╔════╝██╔════╝██╔════╝██╔══██╗
+██║      ███████║██╔████╔██║██║  ███╗██║   ██║█████╗  ███████╗███████╗██████╔╝
+██║      ██╔══██║██║╚██╔╝██║██║   ██║██║   ██║██╔══╝  ╚════██║╚════██║██╔══██╗
+╚██████╗ ██║  ██║██║ ╚═╝ ██║╚██████╔╝╚██████╔╝███████╗███████║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═╝╚═╝     ╚═╝ ╚═════╝  ╚═════╝ ╚══════╝╚══════╝╚══════╝╚═╝  ╚═╝</pre>
+    <h1 class="game-title">CAMGUESSR</h1>
+    <p class="game-subtitle">[ GLOBAL CAMERA LOCATION CHALLENGE ]</p>
   </div>
 
   <div class="boot-log" id="boot-log"></div>
@@ -36,7 +47,7 @@
     </button>
   </div>
 
-  <div class="ver-tag" id="ver-tag" style="display:none;">CamGuessr 4.0.3 · <a href="https://github.com/Dark-Avenger-Reborn/CamGuessr" target="_blank" rel="noopener noreferrer">Open source on GitHub</a></div>
+  <div class="ver-tag" id="ver-tag" style="display:none;">CAMGUESSR v4.1.0 · <a href="https://github.com/Dark-Avenger-Reborn/CamGuessr" target="_blank" rel="noopener noreferrer">Open source on GitHub</a></div>
 </div>
 
 <!-- ══════════════════ HOW TO PLAY ══════════════════ -->
@@ -49,7 +60,7 @@
     </div>
     <div class="howto-card">
       <div class="section-label">2. PLACE YOUR PIN</div>
-      <p>Zoom and pan the world map, then click or tap to drop your pin. Move it as often as you like before locking in your guess. Expand the map for more detail. If time expires, your most recent pin is scored automatically; no pin earns zero.</p>
+      <p>Click or tap the map preview to open the full guessing map. Zoom and pan, then place a pin. Move it as often as you like before locking in your guess. Close the map or press Esc to return to the camera. If time expires, your most recent pin is scored automatically; no pin earns zero.</p>
     </div>
     <div class="howto-card">
       <div class="section-label">3. SPEND HINT CREDITS WISELY</div>
@@ -69,6 +80,11 @@
       <div class="section-label">FIELD TIPS</div>
       <p>Start with a broad region; then use language, sign shapes, lane lines, landscape and architecture to narrow it down. Daylight alone is not a reliable timezone indicator because camera images may be delayed. For a fair challenge, avoid reverse image search and outside maps.</p>
     </div>
+    <details class="howto-card data-credits">
+      <summary class="section-label">DATA SOURCES &amp; CREDITS</summary>
+      <p>Webcams: <a href="https://www.windy.com/" target="_blank" rel="noopener noreferrer">Windy.com</a> · <a href="https://www.windy.com/webcams/add" target="_blank" rel="noopener noreferrer">add a webcam</a> and public road agencies. Camera sources are available on the round results.</p>
+      <p>Maps: <a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>. Country outlines: Natural Earth. Map libraries: Leaflet and MapLibre.</p>
+    </details>
     <div class="howto-actions">
       <button class="ghost-btn" onclick="UI.showScreen('boot-screen')">← BACK TO MENU</button>
       <button class="submit-btn" onclick="UI.showScreen('sp-setup-screen')">▶ PLAY SINGLE PLAYER</button>
@@ -80,12 +96,31 @@
 <div id="sp-setup-screen" class="screen">
   <div class="setup-container">
     <div class="setup-title">Single Player Setup</div>
-    <div class="section-label">PLAYER NAME</div>
-    <input class="mp-input" id="sp-name-input" placeholder="ENTER NAME..." maxlength="16" value="PLAYER_1">
     <div class="setup-options">
-      <label>Rounds<select class="mp-input" id="sp-rounds"><option>3</option><option selected>5</option><option>10</option></select></label>
-      <label>Time per round<select class="mp-input" id="sp-seconds"><option value="30">30 seconds</option><option value="60" selected>60 seconds</option><option value="120">120 seconds</option></select></label>
-      <label>Hint budget<select class="mp-input" id="sp-credits"><option value="0">0 · No hints</option><option value="300">300 credits</option><option value="500" selected>500 credits</option><option value="1000">1,000 credits</option></select></label>
+      <div class="setting-row">
+        <label for="sp-rounds">ROUNDS<span></span></label>
+        <div class="stepper" data-stepper>
+          <button type="button" data-step="-1" aria-label="Decrease rounds">−</button>
+          <input id="sp-rounds" type="number" min="1" max="10" step="1" value="5" readonly>
+          <button type="button" data-step="1" aria-label="Increase rounds">+</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <label for="sp-seconds">ROUND TIME<span>SECONDS</span></label>
+        <div class="stepper" data-stepper>
+          <button type="button" data-step="-1" aria-label="Decrease round time">−</button>
+          <input id="sp-seconds" type="number" min="15" max="180" step="15" value="60" readonly>
+          <button type="button" data-step="1" aria-label="Increase round time">+</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <label for="sp-credits">HINT BUDGET<span>CREDITS</span></label>
+        <div class="stepper" data-stepper>
+          <button type="button" data-step="-1" aria-label="Decrease hint budget">−</button>
+          <input id="sp-credits" type="number" min="0" max="2000" step="100" value="500" readonly>
+          <button type="button" data-step="1" aria-label="Increase hint budget">+</button>
+        </div>
+      </div>
     </div>
     <div class="mp-actions" style="margin-top:16px;">
       <button class="submit-btn" onclick="Game.startSinglePlayer()" style="flex:1;">▶ START GAME</button>
@@ -117,13 +152,31 @@
     <div id="mp-create-form" style="display:none;">
       <div class="section-label">CREATE ROOM</div>
       <input class="mp-input" id="create-name-input" placeholder="PLAYER NAME..." maxlength="16" style="margin-top:12px;">
-      <div class="mp-create-settings" style="display:grid; grid-template-columns:1fr; gap:8px; margin-top:8px;">
-        <div class="section-label">STARTING CREDITS</div>
-        <input class="mp-input" id="create-credits-input" type="number" min="0" max="2000" step="100" value="500" placeholder="STARTING CREDITS (0-2000)">
-        <div class="section-label">TOTAL ROUNDS (MAX 10)</div>
-        <input class="mp-input" id="create-rounds-input" type="number" min="1" max="10" step="1" value="5" placeholder="TOTAL ROUNDS (1-10)">
-        <div class="section-label">ROUND TIME (SECONDS)</div>
-        <input class="mp-input" id="create-round-seconds-input" type="number" min="20" max="180" step="1" value="60" placeholder="ROUND TIME IN SECONDS (20-180)">
+      <div class="setup-options">
+      <div class="setting-row">
+        <label for="create-rounds-input">ROUNDS<span></span></label>
+        <div class="stepper" data-stepper>
+          <button type="button" data-step="-1" aria-label="Decrease rounds">−</button>
+          <input id="create-rounds-input" type="number" min="1" max="10" step="1" value="5" readonly>
+          <button type="button" data-step="1" aria-label="Increase rounds">+</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <label for="create-round-seconds-input">ROUND TIME<span>SECONDS</span></label>
+        <div class="stepper" data-stepper>
+          <button type="button" data-step="-1" aria-label="Decrease round time">−</button>
+          <input id="create-round-seconds-input" type="number" min="15" max="180" step="15" value="60" readonly>
+          <button type="button" data-step="1" aria-label="Increase round time">+</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <label for="create-credits-input">HINT BUDGET<span>CREDITS</span></label>
+        <div class="stepper" data-stepper>
+          <button type="button" data-step="-1" aria-label="Decrease hint budget">−</button>
+          <input id="create-credits-input" type="number" min="0" max="2000" step="100" value="500" readonly>
+          <button type="button" data-step="1" aria-label="Increase hint budget">+</button>
+        </div>
+      </div>
       </div>
       <div class="mp-actions" style="margin-top:12px;">
         <button class="submit-btn" onclick="MP.createRoom()" style="flex:1;">▶ CREATE</button>
@@ -225,13 +278,7 @@
       <div class="cam-corner tr"></div>
       <div class="cam-corner bl"></div>
       <div class="cam-corner br"></div>
-      <div class="cam-overlay" id="cam-overlay" style="display:none;">
-        <div class="cam-overlay-id" id="cam-id-label">CAMERA: ---</div>
-        <div class="cam-overlay-status" id="frame-status">Provider snapshot</div>
-      </div>
-
-
-      <div class="camera-credit">Webcam imagery: <a href="https://www.windy.com/" target="_blank" rel="noopener noreferrer">Windy.com</a> · <a href="https://www.windy.com/webcams/add" target="_blank" rel="noopener noreferrer">Add a webcam</a> · public road agencies</div>
+      <div class="camera-credit"><span>Webcams:</span> <a href="https://www.windy.com/" target="_blank" rel="noopener noreferrer">Windy.com</a> · <a href="https://www.windy.com/webcams/add" target="_blank" rel="noopener noreferrer">add a webcam</a></div>
       <!-- MP Players panel overlay -->
       <div class="mp-players-overlay" id="mp-players-overlay" style="display:none;">
         <div class="mpo-title">PLAYERS</div>
@@ -244,10 +291,16 @@
       <div class="guess-header">Place Your Guess</div>
 
       <div class="map-area" id="map-area">
-        <button class="map-expand-btn" id="map-expand-btn" onclick="Game.toggleMapExpanded()" type="button" aria-label="Expand map">⤢ MAP</button>
-        <button class="map-submit-overlay-btn" id="map-submit-overlay-btn" onclick="Game.submitGuess()" type="button" disabled>SUBMIT</button>
-        <div id="world-map" class="leaflet-map"></div>
-        <div class="map-instructions" id="map-instructions">LOADING MAP...</div>
+        <div class="map-modal-header"><span>WORLD MAP</span><button class="ghost-btn map-close-btn" id="map-close-btn" onclick="Game.toggleMapExpanded(false)" type="button" aria-label="Close map">× CLOSE</button></div>
+        <div class="map-stage">
+          <div id="world-map" class="leaflet-map"></div>
+          <button class="map-preview-trigger" id="map-preview-trigger" onclick="Game.toggleMapExpanded(true)" type="button" aria-label="Open guessing map" aria-expanded="false"></button>
+        </div>
+        <div class="map-preview-caption" aria-hidden="true">[ CLICK MAP TO GUESS ]</div>
+        <div class="map-modal-footer">
+          <div class="map-instructions" id="map-instructions" aria-live="polite">PLACE YOUR PIN</div>
+          <button class="submit-btn map-submit-overlay-btn" id="map-submit-overlay-btn" onclick="Game.submitGuess()" type="button" disabled>LOCK IN GUESS</button>
+        </div>
       </div>
       <div class="map-expand-backdrop" id="map-expand-backdrop" onclick="Game.toggleMapExpanded(false)"></div>
 
@@ -302,8 +355,8 @@
     </div>
 
     <div class="answer-reveal">
-      <div class="ans-label">// ACTUAL LOCATION</div>
-      <div class="ans-text" id="res-location">---</div><div id="result-detail" class="result-detail"></div><a id="result-source" class="result-source" target="_blank" rel="noopener noreferrer" hidden>View original camera</a>
+      <div class="answer-heading"><div class="ans-label">// ACTUAL LOCATION</div><a id="result-source" class="result-source" target="_blank" rel="noopener noreferrer" hidden></a></div>
+      <div class="ans-text" id="res-location">---</div><div id="result-detail" class="result-detail"></div>
     </div>
 
     <!-- Multiplayer leaderboard -->
@@ -375,10 +428,10 @@
 <script src="/vendor/leaflet/leaflet.js" crossorigin=""></script>
 <script src="/vendor/maplibre/maplibre-gl.js?v=5.19.0"></script>
 <script src="/vendor/maplibre-leaflet/leaflet-maplibre-gl.js?v=0.1.4"></script>
-<script src="js/map.js?v=4.0.3"></script>
-<script src="js/ui.js"></script>
-<script src="js/game.js"></script>
-<script src="js/mp.js"></script>
-<script src="js/main.js"></script>
+<script src="js/map.js?v=4.1.0"></script>
+<script src="js/ui.js?v=4.1.0"></script>
+<script src="js/game.js?v=4.1.0"></script>
+<script src="js/mp.js?v=4.1.0"></script>
+<script src="js/main.js?v=4.1.0"></script>
 </body>
 </html>

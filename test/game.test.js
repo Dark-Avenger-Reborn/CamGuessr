@@ -2,7 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {io}=require('socket.io-client');
 const {createGameServer}=require('../server/index');
-const {buildHints,HINT_COSTS,calcPoints,haversineDistance,validGuess}=require('../server/rules');
+const {buildHints,HINT_COSTS,calcPoints,haversineDistance,validGuess,normalizeSettings}=require('../server/rules');
 const {loadCatalog,frameType,candidatesFor,createFrameLoader}=require('../server/cameras');
 const jpeg=Buffer.concat([Buffer.from([255,216]),Buffer.alloc(100),Buffer.from([255,217])]);
 const frame={buffer:jpeg,type:'image/jpeg',source:'Test fixture'};
@@ -99,14 +99,21 @@ test('exact Windy ID queried rather than substituting nearby cameras',async()=>{
 test('key-free detailed map assets and same-origin country fallback are available',async t=>{
   const {base}=await setup(t);
   const page=await (await fetch(base+'/')).text();
-  assert.match(page,/js\/map\.js\?v=4\.0\.3/);
+  assert.match(page,/js\/map\.js\?v=4\.1\.0/);
   const resources=['/vendor/leaflet/leaflet.js','/vendor/maplibre/maplibre-gl.js','/vendor/maplibre/maplibre-gl.css','/vendor/maplibre-leaflet/leaflet-maplibre-gl.js','/js/map.js'];
   for (const path of resources) assert.equal((await fetch(base+path)).status,200,path);
   const script=await (await fetch(base+'/js/map.js')).text();
-  assert.match(script,/https:\/\/tiles\.openfreemap\.org\/styles\/liberty/);
+  assert.match(script,/https:\/\/tiles\.openfreemap\.org\/styles\/dark/);
   assert.doesNotMatch(script,/cartocdn\.com/);
   const outline=await (await fetch(base+'/api/world-outline')).json();
   assert.equal(outline.type,'FeatureCollection');
   assert.ok(outline.features.length>160);
-  assert.equal((await (await fetch(base+'/api/health')).json()).version,'4.0.3');
+  assert.equal((await (await fetch(base+'/api/health')).json()).version,'4.1.0');
+});
+
+
+test('setup accepts 15-second rounds and clamps game settings to safe limits',()=>{
+  assert.deepEqual(normalizeSettings({rounds:1,roundSeconds:15,startingCredits:100}),{rounds:1,roundSeconds:15,startingCredits:100});
+  assert.deepEqual(normalizeSettings({rounds:0,roundSeconds:0,startingCredits:-100}),{rounds:1,roundSeconds:15,startingCredits:0});
+  assert.deepEqual(normalizeSettings({rounds:99,roundSeconds:999,startingCredits:5000}),{rounds:10,roundSeconds:180,startingCredits:2000});
 });

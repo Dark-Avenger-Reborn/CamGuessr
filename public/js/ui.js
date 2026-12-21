@@ -8,14 +8,14 @@ const UI = (() => {
   function showScreen(id) {
     document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
     const el = document.getElementById(id);
-    if (el) el.classList.add('active');
+    if (el) { el.classList.add('active'); el.scrollTop=0; }
   }
 
   function runBoot() {
     document.getElementById('main-menu').style.display='flex';
     document.getElementById('ver-tag').style.display='block';
     fetch('/api/cameras/meta').then(r=>r.json()).then(data=>{
-      document.getElementById('boot-log').textContent=`${data.total.toLocaleString()} eligible cameras across ${data.countries} countries / territories · Availability checked each round`;
+      document.getElementById('boot-log').textContent=`${data.total.toLocaleString()} eligible cameras across ${data.countries} countries / territories`;
     }).catch(()=>{document.getElementById('boot-log').textContent='Camera catalog status unavailable.';});
   }
 
@@ -120,7 +120,7 @@ const UI = (() => {
     if(!camera?.sourceUrl)return;
     try{const url=new URL(camera.sourceUrl);if(url.protocol!=='https:')return;link.href=url.href;link.hidden=false;
       const name={windy:'Windy.com',nyctmc:'NYC DOT',on511:'Ontario 511',ab511:'Alberta 511'}[camera.provider]||'camera provider';
-      link.textContent='View original camera · '+name;
+      link.textContent=name;link.title='Camera source: '+name;link.setAttribute('aria-label','Camera source: '+name);
     }catch{}
   }
   function showHowTo() {

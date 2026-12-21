@@ -35,6 +35,6 @@ function normalizeSettings(input) {
     return Math.max(min, Math.min(max, Number.isFinite(n) ? n : fallback));
   };
   return {startingCredits:num(input?.startingCredits,500,0,2000), rounds:num(input?.rounds,5,1,10),
-    roundSeconds:num(input?.roundSeconds,60,20,180)};
+    roundSeconds:num(input?.roundSeconds,60,15,180)};
 }
 module.exports = { HINT_COSTS, buildHints, validGuess, haversineDistance, calcPoints, normalizeSettings };
