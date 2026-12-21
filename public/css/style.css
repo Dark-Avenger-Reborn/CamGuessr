@@ -1011,3 +1011,5 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--green); outline
 /* Dark cartography matches the classic interface; the map stays high contrast. */
 .leaflet-container { background: #161f19; }
 .leaflet-container.detailed-map-ready { background: #131619; }
+/* The classic dark map remains readable without brightening the camera. */
+.leaflet-gl-layer canvas { filter: brightness(1.28); }

@@ -61,7 +61,7 @@ const WorldMap = (() => {
     pane.style.zIndex = '200';
     pane.style.opacity = '0';
     pane.style.pointerEvents = 'none';
-    let current = null, timeout = null, removed = false, credited = false, ready = false;
+    let current = null, timeout = null, removed = false, credited = false, ready = false, resizeGeneration = 0;
     const status = L.control({position:'topleft'});
     let button;
     status.onAdd = () => {
@@ -78,15 +78,32 @@ const WorldMap = (() => {
       button.textContent = text;
       button.title = retry ? 'Retry loading detailed streets and place names' : text;
     }
-    function dropLayer() {
-      clearTimeout(timeout);
-      ready = false;
+    function showOutline() {
       pane.style.opacity = '0';
       outlinePane.style.visibility = 'visible';
       map.getContainer().classList.remove('detailed-map-ready');
-      if (credited) map.attributionControl?.removeAttribution(MAP_CREDIT);
-      if(credited) map.attributionControl?.addAttribution('Natural Earth');
-      credited = false;
+      if (credited) {
+        map.attributionControl?.removeAttribution(MAP_CREDIT);
+        map.attributionControl?.addAttribution('Natural Earth');
+        credited = false;
+      }
+    }
+    function showDetail() {
+      outlinePane.style.visibility = 'hidden';
+      map.getContainer().classList.add('detailed-map-ready');
+      pane.style.opacity = '1';
+      if (!credited) {
+        map.attributionControl?.removeAttribution('Natural Earth');
+        map.attributionControl?.addAttribution(MAP_CREDIT);
+        credited = true;
+      }
+      button.hidden = true;
+    }
+    function dropLayer() {
+      clearTimeout(timeout);
+      ready = false;
+      resizeGeneration++;
+      showOutline();
       const layer = current;
       current = null;
       if(layer && map.hasLayer(layer)) {
@@ -123,20 +140,43 @@ const WorldMap = (() => {
       try {
         layer.addTo(map);
         const vector = layer.getMaplibreMap();
-        // Leaflet invalidation and GL canvas resizing must happen in the same
-        // frame when the map expands, shrinks, or rotates on mobile.
-        layer.on('remove', () => map.off('resize', resizeVector));
+        // The vector canvas may still be the preview's dimensions for a frame.
+        // Switch to the instant local outline during layout changes, then reveal
+        // the resized detailed map once its renderer has finished loading tiles.
+        let pendingIdle = null;
+        layer.on('remove', () => {
+          map.off('resize', resizeVector);
+          if (pendingIdle) vector.off('idle', pendingIdle);
+        });
         function resizeVector() {
+          const generation = ++resizeGeneration;
+          if (ready) {
+            showOutline();
+            showStatus('Loading detailed map…');
+          }
+          if (pendingIdle) {
+            vector.off('idle', pendingIdle);
+            pendingIdle = null;
+          }
           requestAnimationFrame(() => {
-            if (removed || current !== layer) return;
+            if (removed || current !== layer || generation !== resizeGeneration) return;
             const size = map.getSize();
+            if (!size.x || !size.y) return;
             const container = layer.getContainer();
             container.style.width = size.x + 'px';
             container.style.height = size.y + 'px';
             L.DomUtil.setPosition(container,map.containerPointToLayerPoint([0,0]));
+            if (ready) {
+              pendingIdle = () => {
+                pendingIdle = null;
+                if (!removed && current === layer && generation === resizeGeneration) showDetail();
+              };
+              vector.once('idle', pendingIdle);
+            }
             vector.resize();
             const center=map.getCenter();
             vector.jumpTo({center:[center.lng,center.lat],zoom:map.getZoom()-1});
+            vector.triggerRepaint();
           });
         }
         map.on('resize', resizeVector);
@@ -154,13 +194,7 @@ const WorldMap = (() => {
           if (removed || layer !== current) return;
           clearTimeout(timeout);
           ready = true;
-          outlinePane.style.visibility = 'hidden';
-          map.getContainer().classList.add('detailed-map-ready');
-          pane.style.opacity = '1';
-          map.attributionControl?.removeAttribution('Natural Earth');
-          map.attributionControl?.addAttribution(MAP_CREDIT);
-          credited = true;
-          button.hidden = true;
+          showDetail();
         });
       } catch (error) { console.warn('Detailed map unavailable:', error); fallback(layer); }
     }
@@ -409,10 +443,11 @@ const WorldMap = (() => {
   function refreshGameMapSize() {
     if (!gameMap) return;
     const overview=gameMap.getZoom()<=gameMap.getBoundsZoom([[-60,-180],[84,180]])+0.01;
-    requestAnimationFrame(()=>{
-      gameMap.invalidateSize({pan:true,animate:false});
-      if(overview) fitWorld(gameMap,false);
-    });
+    // Read the changed layout synchronously, so country geometry matches the
+    // expanded viewport before the next paint. The detailed layer catches up.
+    if (!gameMap.getContainer().offsetWidth || !gameMap.getContainer().offsetHeight) return;
+    gameMap.invalidateSize({pan:true,animate:false,debounceMoveend:true});
+    if(overview) fitWorld(gameMap,false);
   }
 
   return {
