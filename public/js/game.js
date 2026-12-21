@@ -148,6 +148,7 @@ const Game = (() => {
     $('res-distance').textContent=me.dist===null?'No guess':me.dist.toLocaleString()+' km';
     $('res-points').textContent='+'+me.pts.toLocaleString();$('res-total').textContent=me.score.toLocaleString();
     $('res-location').textContent=cam.location+' · '+cam.country;
+    UI.renderSource(cam);
     $('result-detail').textContent=`${me.hints} hint${me.hints===1?'':'s'} used · ${state.credits} credits remaining`;
     $('result-countdown').style.display='none';$('next-round-btn').style.display='block';$('next-round-btn').disabled=false;
     $('next-round-btn').textContent=data.round+1>=state.totalRounds?'View game summary':'Next round';

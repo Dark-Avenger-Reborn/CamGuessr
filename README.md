@@ -51,7 +51,7 @@ For development, use `npm run dev`. Run `npm test` for integration and rules tes
 
 ### Camera sources
 
-The catalog contains public traffic and weather camera records from NYC DOT, Ontario 511, Alberta 511 and Windy Webcams. Configure an eligible Windy Webcams API key in `.env` to use the global portion of the catalog; without it, available rounds are mainly North American. Individual camera availability, freshness and provider usage conditions vary. Review source terms before a public deployment, especially for image redistribution. Camera operators own their imagery; this project's Apache-2.0 license applies to its code, not third-party camera images or map tiles.
+The catalog contains public traffic and weather camera records from NYC DOT, Ontario 511, Alberta 511 and Windy Webcams. Configure an eligible Windy Webcams API key in `.env` to use the global portion of the catalog; without it, available rounds are mainly North American. Individual camera availability, freshness and provider usage conditions vary. Review [Windy Webcams API terms](https://api.windy.com/webcams/terms) and the other source terms before a wider public launch, including permission for snapshot proxying and linking after a guess. The interface shows provider courtesy and a source link after reveal when available. Camera operators own their imagery; this project's Apache-2.0 license applies to its code, not third-party camera images or map tiles.
 
 ```bash
 npm run sync:cameras

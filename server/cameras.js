@@ -33,13 +33,15 @@ function createFrameLoader(windyKey, get=fetch) {
     const signal = AbortSignal.timeout(6500);
     let url = cam.imgUrl;
     let source = 'Current provider snapshot';
+    let sourceUrl = cam.imgUrl;
     if (cam.provider === 'windy') {
       const id = cam.imgUrl.split('/').pop();
-      const response = await get(`https://api.windy.com/webcams/api/v3/webcams?webcamIds=${id}&include=images`, {headers:{'x-windy-api-key':windyKey},signal,size:1024*1024});
+      const response = await get(`https://api.windy.com/webcams/api/v3/webcams?webcamIds=${id}&include=images,urls`, {headers:{'x-windy-api-key':windyKey},signal,size:1024*1024});
       if (!response.ok) throw Error('Camera metadata unavailable');
       const webcam = (await response.json()).webcams?.find(w => String(w.webcamId) === id);
       url = webcam?.images?.current?.preview || webcam?.images?.daylight?.preview;
       if (!webcam?.images?.current?.preview) source = 'Provider daylight snapshot';
+      sourceUrl = webcam?.urls?.detail || null;
       if (!url || new URL(url).protocol !== 'https:') throw Error('Snapshot unavailable');
     }
     const response = await get(url,{signal,size:MAX_FRAME_BYTES,redirect:'error',headers:{Accept:'image/jpeg,image/png,image/webp','User-Agent':'CamGuessr/4.0'}});
@@ -48,7 +50,8 @@ function createFrameLoader(windyKey, get=fetch) {
     if(buffer.length>MAX_FRAME_BYTES) throw Error("Frame too large");
     const type = frameType(buffer);
     if (!type) throw Error('Invalid image');
-    return {buffer,type,source};
+    if(sourceUrl){try{if(new URL(sourceUrl).protocol!=='https:')sourceUrl=null;}catch{sourceUrl=null;}}
+    return {buffer,type,source,sourceUrl};
   }
   return async cam => {
     const now = Date.now();

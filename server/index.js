@@ -109,7 +109,7 @@ function createGameServer({catalog, frameLoader, reviewMs = 10000} = {}) {
   }
   function endRound(room) {
     if(room.phase!=='playing')return; clearInterval(room.timer);room.timer=null;room.phase='roundResult';
-    const c=room.actual; const actual={lat:c.lat,lon:c.lon,location:c.location,city:c.city,state:c.state,country:c.country,provider:c.provider};
+    const c=room.actual; const actual={lat:c.lat,lon:c.lon,location:c.location,city:c.city,state:c.state,country:c.country,provider:c.provider,sourceUrl:frames.get(room.frameId)?.sourceUrl||null};
     const results=[...room.players.values()].map(p=>{
       const dist=p.guess?haversineDistance(p.guess.lat,p.guess.lon,c.lat,c.lon):null;
       const pts=dist===null?0:calcPoints(dist);

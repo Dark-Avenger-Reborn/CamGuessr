@@ -460,6 +460,7 @@ const MP = (() => {
     document.getElementById('res-points').textContent = `+${pts}`;
     document.getElementById('res-total').textContent = score;
     document.getElementById('res-location').textContent = data.actualCamera.location + ' · ' + data.actualCamera.country;
+    UI.renderSource(data.actualCamera);
     document.getElementById('result-detail').textContent = (me?.hints || 0) + ' hints used';
 
     // Leaderboard

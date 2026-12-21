@@ -114,6 +114,15 @@ const UI = (() => {
     box.scrollTop = box.scrollHeight;
   }
 
+  function renderSource(camera) {
+    const link=document.getElementById('result-source');
+    link.hidden=true;link.removeAttribute('href');
+    if(!camera?.sourceUrl)return;
+    try{const url=new URL(camera.sourceUrl);if(url.protocol!=='https:')return;link.href=url.href;link.hidden=false;
+      const name={windy:'Windy.com',nyctmc:'NYC DOT',on511:'Ontario 511',ab511:'Alberta 511'}[camera.provider]||'camera provider';
+      link.textContent='View original camera · '+name;
+    }catch{}
+  }
   function showHowTo() {
     showScreen('howto-screen');
   }
@@ -121,6 +130,6 @@ const UI = (() => {
   return {
     showScreen, runBoot, showMPCreate, showMPJoin, showMPSelect, showMPError,
     toast,
-    renderLobbyPlayers, renderMPOverlay, renderClue, addChatMessage, showHowTo
+    renderLobbyPlayers, renderMPOverlay, renderClue, addChatMessage, renderSource, showHowTo
   };
 })();
