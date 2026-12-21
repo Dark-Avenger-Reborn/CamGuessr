@@ -119,6 +119,9 @@ test('self-hosted map routes and same-origin country fallback are available',asy
     assert.equal(style.status,200);
     const spec=await style.json();
     assert.ok(spec.sources.protomaps.tiles[0].startsWith('/api/map/tiles/'));
+    const country=spec.layers.find(layer=>layer.id==='places_country');
+    assert.ok(country);
+    assert.doesNotMatch(JSON.stringify(country.layout['text-size']), /population_rank/);
     assert.equal((await fetch(base+'/api/map/tiles/0/0/0.mvt')).status,200);
   }else assert.equal(style.status,503);
   assert.doesNotMatch(script,/cartocdn\.com/);

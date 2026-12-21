@@ -35,7 +35,27 @@ const flavor = {
   landcover:{grassland:'#394b4a', barren:'#42484d', urban_area:'#354554',
     farmland:'#3b4a46', glacier:'#536574', scrub:'#354943', forest:'#2f4743'}
 };
-const mapLayers = layers('protomaps', flavor, {lang:'en'}).filter(layer => layer.id !== 'pois');
+// The v4 archive contains population/min_zoom, not v5's population_rank.
+ // Use direct zoom-based sizes so countries and cities never get size zero.
+const placeSizes = {
+  places_country:['interpolate',['linear'],['zoom'],1,11,4,14,7,17],
+  places_region:['interpolate',['linear'],['zoom'],3,10,7,14,10,16],
+  places_locality:['interpolate',['linear'],['zoom'],2,10,6,12,10,15,15,19],
+  places_subplace:['interpolate',['linear'],['zoom'],10,10,14,13,18,18]
+};
+const mapLayers = layers('protomaps', flavor, {lang:'en'}).filter(layer => layer.id !== 'pois').map(layer => {
+  if (!placeSizes[layer.id]) return layer;
+  const layout = {
+    ...layer.layout,
+    'text-field':['coalesce',['get','name:en'],['get','name'],''],
+    'text-size':placeSizes[layer.id],
+    'text-font':[layer.id === 'places_country' ? 'Noto Sans Medium' : 'Noto Sans Regular'],
+    'symbol-sort-key':['coalesce',['get','min_zoom'],9]
+  };
+  // City labels are more readable without the decorative POI-style symbols.
+  for (const key of Object.keys(layout)) if (key.startsWith('icon-')) delete layout[key];
+  return {...layer, layout};
+});
 
 function installLocalMap(app) {
   const staticOptions = { index:false, redirect:false, maxAge:'7d' };
