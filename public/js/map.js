@@ -21,6 +21,32 @@ const WorldMap = (() => {
     }
   }
 
+  let outlinesPromise;
+  function addOutlineFallback(map) {
+    const pane=map.createPane('outlinePane');
+    pane.style.zIndex='150';
+    if(!outlinesPromise)outlinesPromise=fetch('/api/world-outline').then(r=>{if(!r.ok)throw Error('Map unavailable');return r.json();});
+    outlinesPromise.then(data=>{
+      if(!map.getContainer().isConnected)return;
+      // Natural Earth has rings that straddle the antimeridian. Unwrap each
+      // polygon before Leaflet projection so it does not draw across the globe.
+      const fixed={type:'FeatureCollection',features:data.features.filter(f=>f.properties?.name!=='Antarctica').map(f=>{
+        const polygons=f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates;
+        const unwrapped=polygons.flatMap(poly=>{
+          const rings=poly.map(ring=>{let prev;return ring.map(([lon,lat])=>{if(prev!==undefined){while(lon-prev>180)lon-=360;while(lon-prev< -180)lon+=360;}prev=lon;return [lon,lat];});});
+          const lons=rings[0].map(c=>c[0]),min=Math.min(...lons),max=Math.max(...lons);
+          const shift=Math.floor(((min+max)/2+180)/360)*360;
+          const centered=rings.map(r=>r.map(([lon,lat])=>[lon-shift,lat]));
+          const copies=[centered];if(max-shift>180)copies.push(centered.map(r=>r.map(([lon,lat])=>[lon-360,lat])));if(min-shift< -180)copies.push(centered.map(r=>r.map(([lon,lat])=>[lon+360,lat])));return copies;
+        });return {...f,geometry:{type:'MultiPolygon',coordinates:unwrapped}};
+      })};
+      if(map.attributionControl)map.attributionControl.addAttribution('Natural Earth');
+      L.geoJSON(fixed,{pane:'outlinePane',style:{color:'#72899d',weight:0.8,fillColor:'#2c4658',fillOpacity:1},onEachFeature:(feature,layer)=>{
+        const label=document.createElement('span');label.textContent=feature.properties?.name||'';layer.bindTooltip(label);
+      }}).addTo(map);
+    }).catch(()=>{});
+  }
+
   function createTileLayer() {
       return L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
       maxZoom: 19,
@@ -49,13 +75,7 @@ const WorldMap = (() => {
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
-  function calcPoints(distKm) {
-    if (distKm < 10)   return 5000;
-    if (distKm < 100)  return Math.round(5000 - (distKm - 10) * 40);
-    if (distKm < 1000) return Math.round(1400 - (distKm - 100) * 1.1);
-    if (distKm < 5000) return Math.round(400 - (distKm - 1000) * 0.08);
-    return 0;
-  }
+  function calcPoints(distKm) { return Number.isFinite(distKm) && distKm>=0 ? Math.round(5000*Math.exp(-Math.max(0,distKm-10)/1800)) : 0; }
 
   function initGameMap(containerId, onGuessSelected) {
     ensureLeaflet();
@@ -69,6 +89,7 @@ const WorldMap = (() => {
         minZoom: 1,
         maxZoom: 18
       });
+      addOutlineFallback(gameMap);
       gameTileLayer = createTileLayer();
       gameTileLayer.addTo(gameMap);
       fitWorld(gameMap, false);
@@ -80,10 +101,8 @@ const WorldMap = (() => {
 
     gameClickHandler = (e) => {
       const { lat, lng } = e.latlng;
-      setGameGuess({ lat, lon: lng }, true);
-      if (typeof onGuessSelected === 'function') {
-        onGuessSelected({ lat, lon: lng });
-      }
+      const lon = ((lng + 180) % 360 + 360) % 360 - 180;
+      if (typeof onGuessSelected === 'function' && onGuessSelected({lat,lon}) !== false) setGameGuess({lat,lon},false);
     };
 
     gameMap.on('click', gameClickHandler);
@@ -138,6 +157,7 @@ const WorldMap = (() => {
         minZoom: 1,
         maxZoom: 18
       });
+      addOutlineFallback(resultMap);
       resultTileLayer = createTileLayer();
       resultTileLayer.addTo(resultMap);
       resultContainerId = containerId;
@@ -154,13 +174,14 @@ const WorldMap = (() => {
   }
 
   function addResultPoint(map, lat, lon, color, popupLabel) {
+    const label=document.createElement('span');label.textContent=popupLabel||'';
     return L.circleMarker([lat, lon], {
       radius: 7,
       color,
       fillColor: color,
       fillOpacity: 0.35,
       weight: 2
-    }).bindPopup(popupLabel || '').addTo(resultLayerGroup);
+    }).bindPopup(label).addTo(resultLayerGroup);
   }
 
   function colorFromKey(key) {
@@ -237,7 +258,7 @@ const WorldMap = (() => {
 
       (roundInfo.guesses || []).forEach((entry) => {
         if (!entry || !entry.guess) return;
-        const color = colorFromKey(entry.playerId || entry.playerName);
+        const color = entry.playerId==='you'?'#ffaa00':colorFromKey(entry.playerId || entry.playerName);
         const distText = entry.dist !== null && entry.dist !== undefined ? `${entry.dist}km off` : 'No guess';
         const label = `R${roundInfo.round} ${entry.playerName}: ${distText}`;
         const marker = addResultPoint(map, entry.guess.lat, entry.guess.lon, color, label);

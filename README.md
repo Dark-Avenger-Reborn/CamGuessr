@@ -1,175 +1,77 @@
-# CAMGUESSR
----
+# CamGuessr
 
-## Screenshots
+**One camera. Anywhere in the world.**
 
-A compact gallery to show UI and gameplay (images are scaled for layout):
+CamGuessr is an independent, free and open-source geography guessing game. Instead of navigating panoramas, you get a single fixed image from a public traffic, street or weather webcam. Study the scene and place your best guess on the map. Play solo or invite friends to a private multiplayer room.
 
-<p>
-   <img src="images/main_page.png" alt="Main page" width="240" style="border:1px solid #ddd; padding:2px; margin:4px;" />
-   <img src="images/multiplayer_code.png" alt="Multiplayer lobby / room code" width="240" style="border:1px solid #ddd; padding:2px; margin:4px;" />
-   <img src="images/map_open.png" alt="Map open" width="240" style="border:1px solid #ddd; padding:2px; margin:4px;" />
-</p>
+## How to play
 
-<p>
-   <img src="images/game_summary.png" alt="Round summary / scores" width="240" style="border:1px solid #ddd; padding:2px; margin:4px;" />
-   <img src="images/incredible_guess.png" alt="Great guess example" width="240" style="border:1px solid #ddd; padding:2px; margin:4px;" />
-   <img src="images/guess_camera.png" alt="Camera guess view" width="240" style="border:1px solid #ddd; padding:2px; margin:4px;" />
-</p>
+1. Choose solo or create a multiplayer room. The default is five 60-second rounds and 500 hint credits. Solo and multiplayer support configurable rounds, time and credits.
+2. A camera snapshot is checked before the round opens. Everyone in a multiplayer room sees the same fixed frame. Images can be delayed or daylight snapshots; this is not continuous live video.
+3. Pan/zoom the map, click or tap to place a pin, then lock it in. You can revise the pin until submission. If the timer expires, the latest pin is scored; no pin scores zero.
+4. You can purchase up to three progressively specific hints per round. Your remaining credits carry over between rounds, with no automatic replenishment.
+5. Review the actual location, distance and score. Solo players continue when ready; multiplayer waits for the others and displays the reveal for 10 seconds. The final summary shows all completed rounds.
 
-## Quick Start
----
+### Hints
 
-## Quick Start
+| Hint | Cost | Information |
+|---|---:|---|
+| Broad | 50 | Latitude band and eastern/western longitude hemisphere |
+| Country | 100 | Country/territory or longitude band if missing |
+| Local | 200 | Catalog region, city or narrower coordinate bands |
+
+Hints are derived from registered location metadata, not unverified visual claims. They do not directly deduct points. Choose zero credits for a no-hints game.
+
+### Scoring
+
+Each completed round is worth up to 5,000 points. The score stays at 5,000 within 10 km and falls smoothly with distance:
+`round(5000 × exp(-max(0, distanceKm - 10) / 1800))`.
+
+| Distance | Points |
+|---|---:|
+| 10 km | 5,000 |
+| 100 km | 4,756 |
+| 1,000 km | 2,884 |
+| 5,000 km | 313 |
+
+A complete five-round match has a maximum of 25,000 points. If no usable frames can be fetched, the match ends with its completed rounds rather than substituting a fake image.
+
+## Run locally
+
+Requires Node.js 18+ and npm.
 
 ```bash
-# 1. Install dependencies
-npm install
-
-# 2. Create your .env file
+npm ci
 cp .env.example .env
-
-# 3. Start server
 npm start
-
-# 4. Open in browser
-http://localhost:3000
+# Open http://localhost:3000
 ```
 
-For development with auto-reload:
-```bash
-npm run dev
-```
+For development, use `npm run dev`. Run `npm test` for integration and rules tests. Leaflet and Natural Earth country outlines are served locally; detailed CARTO map tiles require an internet connection. The country outline fallback remains usable if tile requests fail.
 
----
+### Camera sources
 
-## Project Structure
-
-```
-camguessr/
-├── scripts/
-│   └── sync-cameras.js   # Bulk camera catalog ingestion (Windy + NYC + Ontario + Alberta)
-├── server/
-│   └── index.js          # Express + Socket.IO server + game room logic
-├── data/
-│   └── camera-catalog.json # Generated camera pool used at runtime
-├── public/
-│   ├── index.html        # Main HTML
-│   ├── css/
-│   │   └── style.css     # Main UI stylesheet
-│   └── js/
-│       ├── map.js        # World map SVG + coordinate math
-│       ├── ui.js         # Screen management, boot sequence, UI helpers
-│       ├── game.js       # Core game logic (SP + shared MP state)
-│       ├── mp.js         # Socket.IO multiplayer client
-│       └── main.js       # Entry point
-└── package.json
-```
-
----
-
-## Adding Windy Webcams API
-
-1. Get a free API key from https://api.windy.com/webcams
-2. Put it in your `.env` file:
-   ```bash
-   WINDY_API_KEY=your_key_here
-   ```
-3. In `server/index.js`, the proxy endpoints are already set up:
-   - `GET /api/windy/webcams?lat=X&lon=Y&radiusKm=50&limit=20` — search nearby webcams
-   - `GET /api/windy/snapshot/:cameraId` — fetch a snapshot image
-
-4. Build a large runtime catalog (thousands of cameras) with:
-   ```bash
-   npm run sync:cameras
-   ```
-   This writes `data/camera-catalog.json` and the server loads it automatically.
-   The sync applies balancing caps so one provider/country cannot dominate.
-
-5. Check catalog size:
-   - `GET /api/cameras/meta`
-
-6. Runtime round generation is balanced (GeoGuessr-style constraints):
-   - country diversity prioritized
-   - provider diversity prioritized
-   - anti-repeat history across recent rooms
-
----
-
-## Multiplayer Flow
-
-```
-Player A                   Server                    Player B
-  createRoom ─────────────▶ rooms.set(code, room)
-  ◀──────── roomCreated    (lobby phase)
-
-  Player B joins ──────────────────────────────────▶ joinRoom
-  ◀─────────────── playerJoined ◀──────────────────── roomJoined
-  
-  setReady ────────────────▶                         setReady ──▶
-  ◀──────── roundStart ◀───── startRound() ──────────────────── ◀
-
-  (playing)
-  submitGuess ─────────────▶ playerGuessed ──────────────────── ▶
-                             (all guessed or time up)
-                             endRound()
-  ◀──────────────────────── roundEnd ──────────────────────────── ◀
-  (8 second review, then next round auto-starts)
-
-  ◀──────────────────────── gameOver ──────────────────────────── ◀
-```
-
----
-
-## Game Rules
-
-- **5 rounds** per game
-- **60 seconds** per round (server-authoritative timer)
-- Click the world map to place your guess
-- Buy Intel Intercepts for location clues (100 credits each, starts with 500)
-- Scoring by Haversine distance:
-  - < 10km  → 5,000 pts
-  - < 100km → ~4,500 pts
-  - < 1,000km → ~1,000 pts
-  - < 5,000km → ~400 pts
-  - > 5,000km → 0 pts
-- Max score: **25,000 pts**
-
----
-
-## Environment Variables
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `PORT` | `3000` | Server port |
-| `WINDY_API_KEY` | `null` | Windy Webcams API key |
-| `WINDY_NEARBY_RADIUS_KM` | `120` | Nearby search radius for runtime feed resolution |
-| `WINDY_NEARBY_LIMIT` | `12` | Nearby webcam candidates cached per camera |
-| `WINDY_RECENT_TTL_MS` | `900000` | Webcam anti-repeat cooldown window |
-| `SYNC_WINDY_RADIUS_KM` | `250` | Radius per sync tile during catalog ingest |
-| `SYNC_WINDY_LIMIT` | `50` | Page size per Windy sync request |
-| `SYNC_WINDY_MAX_TILES` | `180` | How many global geo tiles to scan during sync |
-| `SYNC_WINDY_OFFSETS` | `0,50,100,150` | Windy result offsets scanned per tile |
-| `SYNC_WINDY_DELAY_MS` | `60` | Delay between Windy sync requests |
-| `SYNC_INCLUDE_NYC` | `true` | Include NYC DOT feed in sync |
-| `SYNC_INCLUDE_ONTARIO` | `true` | Include Ontario 511 feed in sync |
-| `SYNC_INCLUDE_ALBERTA` | `true` | Include Alberta 511 feed in sync |
-| `SYNC_MAX_PER_PROVIDER` | `1200` | Max catalog entries per provider after rebalance |
-| `SYNC_MAX_PER_COUNTRY` | `180` | Max catalog entries per country (except US cap below) |
-| `SYNC_MAX_US` | `260` | Explicit US cap to avoid overrepresentation |
-| `GLOBAL_RECENT_CAMERA_HISTORY` | `250` | Recent camera IDs avoided across new room generation |
-
----
-
-## Deploying
-
-Works on any Node.js host (Railway, Render, Fly.io, Heroku):
+The catalog contains public traffic and weather camera records from NYC DOT, Ontario 511, Alberta 511 and Windy Webcams. Configure an eligible Windy Webcams API key in `.env` to use the global portion of the catalog; without it, available rounds are mainly North American. Individual camera availability, freshness and provider usage conditions vary. Review source terms before a public deployment, especially for image redistribution. Camera operators own their imagery; this project's Apache-2.0 license applies to its code, not third-party camera images or map tiles.
 
 ```bash
-# Set PORT via environment variable on your host
-# Make sure WebSocket connections are allowed (most hosts support this)
-npm start
+npm run sync:cameras
 ```
 
-For Render.com: set Start Command to `npm start`.
-For Railway: it auto-detects the start script.
+Sync updates the catalog, applying country/provider caps. The runtime resolves the exact registered camera, checks image type and size, avoids known failures and prefers diversity. It does not substitute a nearby different camera. Image validity checks cannot guarantee that a provider's valid image isn't blurry, dark or a placeholder.
+
+## Deploy
+
+Use a dedicated non-root user, a recent Node.js version and a process supervisor such as systemd. Install dependencies with `npm ci --omit=dev`, preserve your existing `.env`, enable the service at startup, and allow WebSockets through your reverse proxy. For a health check, request `GET /api/health`. `GET /api/cameras/meta` reports eligible camera count and country coverage (not a live uptime guarantee).
+
+The server keeps room state in memory. Restarting the server ends active games. Disconnected players must rejoin a new lobby or start another match.
+
+## Project structure
+
+- `server/index.js`: authoritative Socket.IO game sessions, room management, frame endpoints.
+- `server/cameras.js`: provider selection, exact camera snapshot loading, image validation, short-lived cache.
+- `server/rules.js`: scoring, coordinate validation, settings and hints.
+- `public/`: browser UI, Leaflet map, round and multiplayer controls.
+- `scripts/sync-cameras.js`: provider catalog ingestion.
+- `test/`: scoring, hint, solo, multiplayer and unavailable-camera regression tests.
+
+CamGuessr is not affiliated with GeoGuessr or its creators. Contributions and constructive feedback are welcome.

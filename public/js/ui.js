@@ -3,21 +3,6 @@
 // ─────────────────────────────────────────────
 
 const UI = (() => {
-  const BOOT_LINES = [
-    { text: '[OK] Loading camera catalog', cls: 'log-ok', delay: 150 },
-    { text: '[OK] Building map interface', cls: 'log-ok', delay: 450 },
-    { text: '[..] Syncing round data', cls: '', delay: 750 },
-    { text: '[OK] Multiplayer channel online', cls: 'log-ok', delay: 1100 },
-    { text: '[..] Calibrating score model', cls: '', delay: 1450 },
-    { text: '[OK] Ready to play', cls: 'log-ok', delay: 1800 },
-  ];
-
-  const LOAD_STEPS = [
-    { text: 'Connecting to camera...', ticker: 'Fetching latest frame' },
-    { text: 'Loading street view...', ticker: 'Optimizing image quality' },
-    { text: 'Finalizing round...', ticker: 'Timer starts after image appears' },
-  ];
-
   let toastTimer = null;
 
   function showScreen(id) {
@@ -27,22 +12,11 @@ const UI = (() => {
   }
 
   function runBoot() {
-    const log = document.getElementById('boot-log');
-    BOOT_LINES.forEach((line, i) => {
-      setTimeout(() => {
-        const div = document.createElement('div');
-        div.className = `log-line ${line.cls}`;
-        div.textContent = line.text;
-        log.appendChild(div);
-        setTimeout(() => div.classList.add('visible'), 40);
-        if (i === BOOT_LINES.length - 1) {
-          setTimeout(() => {
-            document.getElementById('main-menu').style.display = 'flex';
-            document.getElementById('ver-tag').style.display = 'block';
-          }, 400);
-        }
-      }, line.delay);
-    });
+    document.getElementById('main-menu').style.display='flex';
+    document.getElementById('ver-tag').style.display='block';
+    fetch('/api/cameras/meta').then(r=>r.json()).then(data=>{
+      document.getElementById('boot-log').textContent=`${data.total.toLocaleString()} eligible cameras across ${data.countries} countries / territories · Availability checked each round`;
+    }).catch(()=>{document.getElementById('boot-log').textContent='Camera catalog status unavailable.';});
   }
 
   function showMPCreate() {
@@ -82,56 +56,6 @@ const UI = (() => {
     el.className = `toast show${type === 'warn' ? ' warn' : type === 'err' ? ' err' : ''}`;
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { el.classList.remove('show'); }, duration);
-  }
-
-  function startCameraLoad(camId) {
-    const loadingEl = document.getElementById('cam-loading');
-    const imgEl = document.getElementById('camera-img');
-    const overlay = document.getElementById('cam-overlay');
-
-    imgEl.style.display = 'none';
-    loadingEl.style.display = 'block';
-    overlay.style.display = 'none';
-
-    let step = 0;
-    function next() {
-      if (step < LOAD_STEPS.length) {
-        document.getElementById('load-text').innerHTML = `<span>${LOAD_STEPS[step].text}</span>`;
-        document.getElementById('load-ticker').textContent = LOAD_STEPS[step].ticker;
-        step++;
-      }
-    }
-    next();
-    const interval = setInterval(next, 850);
-
-    document.getElementById('cam-id-label').textContent = `CAMERA: ${(camId || '???').toUpperCase()}`;
-    return interval;
-  }
-
-  function onImageLoaded() {
-    document.getElementById('cam-loading').style.display = 'none';
-    document.getElementById('camera-img').style.display = 'block';
-    document.getElementById('cam-overlay').style.display = 'block';
-  }
-
-  function onImageError() {
-    const cam = Game.state.currentCamera;
-    document.getElementById('camera-img').style.display = 'none';
-    document.getElementById('cam-loading').innerHTML = `
-      <div style="text-align:center; padding:16px;">
-        <div style="font-size:36px; color:var(--green-dim); margin-bottom:14px;">📡</div>
-        <div style="font-size:13px; color:var(--green);">IMAGE UNAVAILABLE - YOU CAN STILL GUESS</div>
-        <div style="font-size:11px; color:var(--text-dim); margin-top:8px;">Camera: ${cam ? cam.id : '---'}</div>
-        <div style="margin-top:14px; display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:10px; color:var(--text-dim); text-align:left; max-width:260px; margin-left:auto; margin-right:auto;">
-          <div>Status: Offline</div>
-          <div>Frame: Not received</div>
-          <div>Hint 1: Available</div>
-          <div>Hint 2+: Buy with credits</div>
-        </div>
-        <div style="margin-top:14px; font-size:10px; color:var(--amber);">Use hints and map context to make your best guess.</div>
-      </div>`;
-    document.getElementById('cam-loading').style.display = 'block';
-    document.getElementById('cam-overlay').style.display = 'block';
   }
 
   function renderLobbyPlayers(players, myId, hostId) {
@@ -175,7 +99,7 @@ const UI = (() => {
     const container = document.getElementById('clues-container');
     const div = document.createElement('div');
     div.className = 'clue-item';
-    div.innerHTML = `<span class="clue-num">HINT ${String(index + 1).padStart(2, '0')}</span>${clueText}`;
+    const badge=document.createElement("span");badge.className="clue-num";badge.textContent="HINT "+(index+1);div.append(badge,document.createTextNode(clueText));
     container.appendChild(div);
     setTimeout(() => div.classList.add('revealed'), 50);
   }
@@ -185,7 +109,7 @@ const UI = (() => {
     if (!box) return;
     const div = document.createElement('div');
     div.className = 'chat-msg';
-    div.innerHTML = `<span class="chat-name">${name} &gt;</span> <span class="chat-text">${text}</span>`;
+    const sender=document.createElement("span");sender.className="chat-name";sender.textContent=name+" > ";const message=document.createElement("span");message.className="chat-text";message.textContent=text;div.append(sender,message);
     box.appendChild(div);
     box.scrollTop = box.scrollHeight;
   }
@@ -196,7 +120,7 @@ const UI = (() => {
 
   return {
     showScreen, runBoot, showMPCreate, showMPJoin, showMPSelect, showMPError,
-    toast, startCameraLoad, onImageLoaded, onImageError,
+    toast,
     renderLobbyPlayers, renderMPOverlay, renderClue, addChatMessage, showHowTo
   };
 })();

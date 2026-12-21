@@ -8,7 +8,7 @@ window.addEventListener('load', () => {
 
 // Enter key support for multiplayer inputs
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') {
+  if (e.key === 'Enter' && !e.repeat && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'SELECT') {
     const active = document.querySelector('.screen.active');
     if (!active) return;
     const id = active.id;

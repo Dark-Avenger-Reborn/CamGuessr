@@ -4,26 +4,18 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CamGuessr</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <meta name="description" content="Guess where public street and weather camera snapshots were taken. A free, open-source geography challenge for solo play and friends.">
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="css/style.css">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
-  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1219096632643983"
-     crossorigin="anonymous"></script>
 </head>
 <body>
 
 <!-- ══════════════════ BOOT / MENU ══════════════════ -->
 <div id="boot-screen" class="screen active">
   <div class="logo-block">
-    <pre class="logo-ascii">██████╗  █████╗ ███╗   ███╗ ██████╗ ██╗   ██╗███████╗███████╗███████╗██████╗ 
-██╔════╝ ██╔══██╗████╗ ████║██╔════╝ ██║   ██║██╔════╝██╔════╝██╔════╝██╔══██╗
-██║      ███████║██╔████╔██║██║  ███╗██║   ██║█████╗  ███████╗███████╗██████╔╝
-██║      ██╔══██║██║╚██╔╝██║██║   ██║██║   ██║██╔══╝  ╚════██║╚════██║██╔══██╗
-╚██████╗ ██║  ██║██║ ╚═╝ ██║╚██████╔╝╚██████╔╝███████╗███████║███████║██║  ██║
- ╚═════╝ ╚═╝  ╚═╝╚═╝     ╚═╝ ╚═════╝  ╚═════╝ ╚══════╝╚══════╝╚══════╝╚═╝  ╚═╝</pre>
-    <div class="game-title">Street Cameras from Around the World</div>
-    <div class="game-subtitle">Camera location challenge — feeds update multiple times per hour</div>
+    <div class="brand"><span class="brand-mark" aria-hidden="true">◎</span> CAMGUESSR</div>
+    <h1 class="game-title">One camera. Anywhere in the world.</h1>
+    <p class="game-subtitle">Read the scene. Drop a pin. See how close you get.</p>
   </div>
 
   <div class="boot-log" id="boot-log"></div>
@@ -31,57 +23,51 @@
   <div class="menu-box" id="main-menu" style="display:none;">
     <button class="menu-btn" onclick="UI.showScreen('sp-setup-screen')">
       &gt; SINGLE PLAYER
-      <span class="btn-tag">5 rounds, see how close you can get</span>
+      <span class="btn-tag">Choose your round count, timer and hint budget</span>
     </button>
     <button class="menu-btn" onclick="UI.showScreen('mp-screen')">
       &gt; MULTIPLAYER
-      <span class="btn-tag">same feed for everyone, fastest accurate play</span>
+      <span class="btn-tag">Invite friends with a room code; everyone sees the same snapshot</span>
     </button>
     <button class="menu-btn" onclick="UI.showHowTo()">
       &gt; HOW TO PLAY
-      <span class="btn-tag">rules, scoring, and controls</span>
+      <span class="btn-tag">Learn the rules and field tips</span>
     </button>
   </div>
 
-  <div class="ver-tag" id="ver-tag" style="display:none;">CAMGUESSR v3.0.0 // MULTIPLAYER READY</div>
+  <div class="ver-tag" id="ver-tag" style="display:none;">CamGuessr 4.0 · <a href="https://github.com/Dark-Avenger-Reborn/CamGuessr" target="_blank" rel="noopener noreferrer">Open source on GitHub</a></div>
 </div>
 
 <!-- ══════════════════ HOW TO PLAY ══════════════════ -->
 <div id="howto-screen" class="screen">
   <div class="howto-container">
     <div class="setup-title">How To Play</div>
-    <div class="howto-subtitle">Official Rules and Field Notes</div>
-
     <div class="howto-card">
-      <div class="section-label">OBJECTIVE</div>
-      <p>Identify where each camera feed was captured by placing your best guess on the world map.</p>
+      <div class="section-label">1. READ THE FRAME</div>
+      <p>You get one fixed viewpoint from a public street, traffic or weather webcam—not Street View. Look for road markings, signs, architecture, plants, terrain and traffic direction. The server checks for usable images and skips cameras it cannot load. Providers update at different rates; snapshots may be delayed or from daylight hours.</p>
     </div>
-
     <div class="howto-card">
-      <div class="section-label">ROUND FLOW</div>
-      <p>Each round starts with a camera image. Study clues in signs, road markings, weather, architecture, terrain, and traffic behavior. Place your marker, then submit before time expires.</p>
+      <div class="section-label">2. PLACE YOUR PIN</div>
+      <p>Zoom and pan the world map, then click or tap to drop your pin. Move it as often as you like before locking in your guess. Expand the map for more detail. If time expires, your most recent pin is scored automatically; no pin earns zero.</p>
     </div>
-
     <div class="howto-card">
-      <div class="section-label">CAMERA REALITY</div>
-      <p>Public street cameras vary in update frequency — many refresh multiple times per hour, but rates differ by provider and location. Expect visual quirks like glare, rain, spider webs, and the occasional bird or other surprise; these imperfections are part of the game's challenge.</p>
+      <div class="section-label">3. SPEND HINT CREDITS WISELY</div>
+      <p>Default budget: 500 credits for the entire match. Hints are bought in order each round and unused credits carry over. They come from the camera's location metadata, not AI guesses about the image.</p>
+      <div class="hint-guide"><span>50 credits</span><span>Latitude band + longitude hemisphere</span><span>100 credits</span><span>Country or territory (or longitude band)</span><span>200 credits</span><span>Local region, city or narrower coordinate bands</span></div>
+      <p>Hints do not reduce your distance score directly. Set credits to zero if you want a pure no-hints challenge.</p>
     </div>
-
     <div class="howto-card">
-      <div class="section-label">TIPS</div>
-      <p>Use timezone and lighting hints to narrow locations: if the camera shows daylight but it's dark where you are, the feed is likely in a different timezone. Check shadows, streetlights, store/opening hours, and clocks for quick time-zone clues.</p>
+      <div class="section-label">4. SCORE &amp; REVIEW</div>
+      <p>Earn 5,000 points within 10 km. Points decrease smoothly with distance: about 4,756 at 100 km, 2,884 at 1,000 km and 313 at 5,000 km. A default five-round game is worth 25,000 points. Review the actual location and your pin after every round. Solo players advance when ready.</p>
     </div>
-
     <div class="howto-card">
-      <div class="section-label">SCORING</div>
-      <p>Every round is worth up to 5,000 points based on distance from the real location. A default match is 5 rounds for a maximum total of 25,000 points.</p>
+      <div class="section-label">5. CHALLENGE FRIENDS</div>
+      <p>Create a multiplayer room, share the six-character code and get ready. Everyone gets the same fixed snapshot and time limit. The round ends when all guesses are locked or time runs out, followed by a 10-second reveal. The highest total score wins.</p>
     </div>
-
     <div class="howto-card">
-      <div class="section-label">CREDITS AND HINTS</div>
-      <p>Credits can help recover from a bad camera by buying hints, but spend them wisely. You do not know what quality of feed is coming next round, so resource management matters.</p>
+      <div class="section-label">FIELD TIPS</div>
+      <p>Start with a broad region; then use language, sign shapes, lane lines, landscape and architecture to narrow it down. Daylight alone is not a reliable timezone indicator because camera images may be delayed. For a fair challenge, avoid reverse image search and outside maps.</p>
     </div>
-
     <div class="howto-actions">
       <button class="ghost-btn" onclick="UI.showScreen('boot-screen')">← BACK TO MENU</button>
       <button class="submit-btn" onclick="UI.showScreen('sp-setup-screen')">▶ PLAY SINGLE PLAYER</button>
@@ -95,6 +81,11 @@
     <div class="setup-title">Single Player Setup</div>
     <div class="section-label">PLAYER NAME</div>
     <input class="mp-input" id="sp-name-input" placeholder="ENTER NAME..." maxlength="16" value="PLAYER_1">
+    <div class="setup-options">
+      <label>Rounds<select class="mp-input" id="sp-rounds"><option>3</option><option selected>5</option><option>10</option></select></label>
+      <label>Time per round<select class="mp-input" id="sp-seconds"><option value="30">30 seconds</option><option value="60" selected>60 seconds</option><option value="120">120 seconds</option></select></label>
+      <label>Hint budget<select class="mp-input" id="sp-credits"><option value="0">0 · No hints</option><option value="300">300 credits</option><option value="500" selected>500 credits</option><option value="1000">1,000 credits</option></select></label>
+    </div>
     <div class="mp-actions" style="margin-top:16px;">
       <button class="submit-btn" onclick="Game.startSinglePlayer()" style="flex:1;">▶ START GAME</button>
       <button class="ghost-btn" onclick="UI.showScreen('boot-screen')" style="flex:0.4;">← BACK</button>
@@ -128,10 +119,10 @@
       <div class="mp-create-settings" style="display:grid; grid-template-columns:1fr; gap:8px; margin-top:8px;">
         <div class="section-label">STARTING CREDITS</div>
         <input class="mp-input" id="create-credits-input" type="number" min="0" max="2000" step="100" value="500" placeholder="STARTING CREDITS (0-2000)">
-        <div class="section-label">TOTAL ROUNDS (MAX 15)</div>
-        <input class="mp-input" id="create-rounds-input" type="number" min="1" max="15" step="1" value="5" placeholder="TOTAL ROUNDS (1-15)">
+        <div class="section-label">TOTAL ROUNDS (MAX 10)</div>
+        <input class="mp-input" id="create-rounds-input" type="number" min="1" max="10" step="1" value="5" placeholder="TOTAL ROUNDS (1-10)">
         <div class="section-label">ROUND TIME (SECONDS)</div>
-        <input class="mp-input" id="create-round-seconds-input" type="number" min="5" max="180" step="1" value="60" placeholder="ROUND TIME IN SECONDS (20-180)">
+        <input class="mp-input" id="create-round-seconds-input" type="number" min="20" max="180" step="1" value="60" placeholder="ROUND TIME IN SECONDS (20-180)">
       </div>
       <div class="mp-actions" style="margin-top:12px;">
         <button class="submit-btn" onclick="MP.createRoom()" style="flex:1;">▶ CREATE</button>
@@ -190,7 +181,7 @@
 <div id="game-screen" class="screen no-pad">
   <div class="game-top-bar">
     <div class="gtb-left">
-      <div class="gtb-logo">CAMGUESSR</div>
+      <div class="gtb-logo">CAMGUESSR</div><button class="exit-match" type="button" onclick="Game.leave()" aria-label="Leave match">Exit</button>
       <div class="round-indicator" id="round-dots"></div>
     </div>
     <div class="gtb-right">
@@ -235,9 +226,9 @@
       <div class="cam-corner br"></div>
       <div class="cam-overlay" id="cam-overlay" style="display:none;">
         <div class="cam-overlay-id" id="cam-id-label">CAMERA: ---</div>
-        <div class="cam-overlay-status">LIVE</div>
+        <div class="cam-overlay-status" id="frame-status">Provider snapshot</div>
       </div>
-      <div class="rec-dot">LIVE</div>
+
 
       <!-- MP Players panel overlay -->
       <div class="mp-players-overlay" id="mp-players-overlay" style="display:none;">
@@ -259,10 +250,10 @@
       <div class="map-expand-backdrop" id="map-expand-backdrop" onclick="Game.toggleMapExpanded(false)"></div>
 
       <div class="clues-section">
-        <div class="clues-label">Hints</div>
+        <div class="clues-label">Hints <span id="hint-progress">0/3 unlocked</span></div>
         <div id="clues-container"></div>
         <button class="buy-clue-btn" id="buy-clue-btn" onclick="Game.buyClue()">
-          ⬇ Reveal next hint [-100 credits]
+          Latitude &amp; hemisphere · 50 credits
         </button>
       </div>
 
@@ -292,6 +283,7 @@
       <div id="result-map" class="leaflet-map"></div>
     </div>
 
+    <div class="map-legend"><span class="actual-key">● Actual location</span><span class="guess-key">● Guess / player marker</span></div>
     <div id="result-my-stats" class="result-stats">
       <div class="result-stat">
         <div class="rs-label">DISTANCE</div>
@@ -309,7 +301,7 @@
 
     <div class="answer-reveal">
       <div class="ans-label">// ACTUAL LOCATION</div>
-      <div class="ans-text" id="res-location">---</div>
+      <div class="ans-text" id="res-location">---</div><div id="result-detail" class="result-detail"></div>
     </div>
 
     <!-- Multiplayer leaderboard -->
@@ -318,7 +310,8 @@
       <div class="mp-players" id="result-lb-list"></div>
     </div>
 
-    <div id="result-countdown" class="result-countdown">Next round in <span id="countdown-val">8</span>s...</div>
+    <div id="result-countdown" class="result-countdown">Next round in <span id="countdown-val">10</span>s...</div>
+    <button class="submit-btn" id="next-round-btn" onclick="Game.nextRound()" style="display:none">Next round</button>
   </div>
 </div>
 
@@ -329,13 +322,13 @@
 
     <div id="final-sp" style="display:none;">
       <div class="score-display" id="final-score">0</div>
-      <div class="score-max">/ 25,000 POINTS</div>
+      <div class="score-max" id="final-sp-max">/ 25,000 points</div>
       <div class="rank-badge" id="final-rank">ROOKIE</div>
 
       <div class="rounds-breakdown" id="final-sp-breakdown"></div>
 
       <div id="final-sp-summary" class="final-summary-block" style="display:none; margin-top:10px;">
-        <div class="final-subtitle" style="margin-top:4px;">YOUR GUESSES VS ACTUAL</div>
+        <div class="final-subtitle" style="margin-top:4px;">YOUR GUESSES VS ACTUAL</div><div class="map-legend"><span class="actual-key">● Actual location</span><span class="guess-key">● Guess marker</span></div>
         <div class="result-map final-summary-map">
           <div id="final-sp-summary-map" class="leaflet-map"></div>
         </div>
@@ -368,7 +361,7 @@
 
     <div class="mp-actions" id="final-actions-sp" style="width:100%; margin-top:16px; display:none;">
       <button class="submit-btn" onclick="Game.startSinglePlayer()" style="flex:1;">▶ PLAY AGAIN</button>
-      <button class="ghost-btn" onclick="UI.showScreen('boot-screen')" style="flex:0.5;">MENU</button>
+      <button class="ghost-btn" onclick="Game.leave()" style="flex:0.5;">MENU</button>
     </div>
   </div>
 </div>
@@ -377,7 +370,7 @@
 <div class="toast" id="toast"></div>
 
 <script src="/socket.io/socket.io.js"></script>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="/vendor/leaflet/leaflet.js" crossorigin=""></script>
 <script src="js/map.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/game.js"></script>

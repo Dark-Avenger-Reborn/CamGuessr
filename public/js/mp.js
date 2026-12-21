@@ -14,7 +14,7 @@ const MP = (() => {
   let finalLeaderboard = [];
 
   function connect() {
-    if (socket && socket.connected) return socket;
+    if (socket) return socket;
     socket = io();
     myId = null; // will be set from socket.id on connect
 
@@ -23,9 +23,10 @@ const MP = (() => {
       console.log('[MP] Connected:', myId);
     });
 
+    socket.on('connect_error',()=>{UI.toast('Could not connect to the game server. Try again shortly.','err');});
     socket.on('disconnect', () => {
       console.log('[MP] Disconnected');
-      UI.toast('Connection lost - reconnecting...', 'err', 4000);
+      if (roomCode) { Game.stopRound(); roomCode = null; UI.showScreen('boot-screen'); UI.toast('Connection lost. Start or join a new match.', 'err', 5000); }
     });
 
     socket.on('error', (data) => {
@@ -39,8 +40,7 @@ const MP = (() => {
       isHost = true;
       hostId = socket.id;
       currentPlayers = data.roomState.players;
-      renderLobby(data.roomState);
-      UI.showScreen('lobby-screen');
+      if (!data.roomState.solo) { renderLobby(data.roomState); UI.showScreen('lobby-screen'); }
     });
 
     socket.on('roomJoined', (data) => {
@@ -108,15 +108,18 @@ const MP = (() => {
     });
 
     // ── Game events ──
+    socket.on('roundLoading', data=>{ if(resultCountdownTimer){clearInterval(resultCountdownTimer);resultCountdownTimer=null;} Game.roundLoading(data); });
+    socket.on('cameraUnavailable', data => UI.toast(data.message, 'warn', 7000));
     socket.on('roundStart', (data) => {
       if (resultCountdownTimer) { clearInterval(resultCountdownTimer); resultCountdownTimer = null; }
       currentPlayers = data.roomState?.players || [];
       const me = currentPlayers.find((p) => p.id === socket.id);
       if (me && Number.isFinite(me.credits)) {
         Game.state.credits = me.credits;
+        Game.state.score = me.score;
       }
       UI.renderMPOverlay(currentPlayers, socket.id);
-      Game.mpLoadRound(data.camera, data.round, data.totalRounds, data.timeLeft, data.roundDuration);
+      Game.mpLoadRound(data.camera, data.round, data.totalRounds, data.timeLeft, data.roundDuration, data.roomState.solo);
     });
 
     socket.on('timerTick', (data) => {
@@ -126,19 +129,20 @@ const MP = (() => {
     socket.on('playerGuessed', (data) => {
       currentPlayers = data.roomState.players;
       UI.renderMPOverlay(currentPlayers, socket.id);
+      if (data.roomState.solo) return;
       UI.toast(`${data.playerName} transmitted coordinates (${data.guessesIn}/${data.totalPlayers})`, 'ok');
       UI.addChatMessage('game-chat', 'SYS', `${data.playerName} guessed`);
     });
 
     socket.on('roundEnd', (data) => {
-      showMPResult(data);
+      if (Game.state.mode === 'sp') Game.result(data, socket.id); else showMPResult(data);
     });
 
     socket.on('gameOver', (data) => {
       currentPlayers = data.roomState?.players || currentPlayers;
       hostId = data.roomState?.host || hostId;
       isHost = socket.id === hostId;
-      showFinalMP(data.leaderboard, data.roomState);
+      if (data.roomState.solo) Game.showFinalSP(data.leaderboard, data.roomState); else showFinalMP(data.leaderboard, data.roomState);
     });
 
     // ── Chat ──
@@ -150,16 +154,7 @@ const MP = (() => {
     });
 
     // ── Clue ──
-    socket.on('clueGranted', (data) => {
-      Game.state.credits = data.credits;
-      document.getElementById('credits-display').textContent = data.credits;
-      UI.renderClue(Game.state.cluesAvailable[data.clueIndex], data.clueIndex);
-      Game.state.cluesRevealed++;
-      if (Game.state.cluesRevealed >= Game.state.cluesAvailable.length) {
-        document.getElementById('buy-clue-btn').disabled = true;
-        document.getElementById('buy-clue-btn').textContent = 'All hints unlocked';
-      }
-    });
+    socket.on('clueGranted', Game.clueGranted);
 
     return socket;
   }
@@ -184,11 +179,7 @@ const MP = (() => {
     // Update ready button
     const me = roomState.players.find(p => p.id === (socket ? socket.id : null));
     const readyBtn = document.getElementById('ready-btn');
-    if (readyBtn && me && me.ready) {
-      readyBtn.textContent = '✓ READY — STANDING BY';
-      readyBtn.disabled = true;
-      readyBtn.style.opacity = '0.6';
-    }
+    if (readyBtn && me) { readyBtn.textContent=me.ready?'✓ READY — STANDING BY':'READY'; readyBtn.disabled=!!me.ready; readyBtn.style.opacity=me.ready?'0.6':'1'; }
   }
 
   function getMaxMultiplayerScore(roomState = null) {
@@ -196,7 +187,13 @@ const MP = (() => {
     const rounds = Number.isFinite(Number(cfg.rounds))
       ? Number(cfg.rounds)
       : (Number.isFinite(Number(roomState?.totalRounds)) ? Number(roomState.totalRounds) : 5);
+    if (roomState?.phase === 'finished' && finalLeaderboard.length) return Math.max(...finalLeaderboard.map(p=>(p.roundResults||[]).length))*5000;
     return Math.max(rounds, 1) * 5000;
+  }
+
+  function startSolo(name,settings) {
+    if(document.getElementById('game-screen').classList.contains('active') && Game.state.loading) return;
+    connect(); socket.emit('startSolo',{name,settings});
   }
 
   function createRoom() {
@@ -412,6 +409,7 @@ const MP = (() => {
       resultCountdownTimer = null;
     }
 
+    roomCode = null;
     if (socket) {
       socket.emit('leaveRoom');
       socket.disconnect();
@@ -436,7 +434,9 @@ const MP = (() => {
   }
 
   function showMPResult(data) {
+    Game.stopRound();
     UI.showScreen('result-screen');
+    document.getElementById('next-round-btn').style.display = 'none';
 
     // Find my result
     const me = data.results.find(r => r.playerId === (socket ? socket.id : null));
@@ -459,7 +459,8 @@ const MP = (() => {
     document.getElementById('res-distance').textContent = dist !== null ? `${dist}km` : 'NO GUESS';
     document.getElementById('res-points').textContent = `+${pts}`;
     document.getElementById('res-total').textContent = score;
-    document.getElementById('res-location').textContent = data.actualCamera.location;
+    document.getElementById('res-location').textContent = data.actualCamera.location + ' · ' + data.actualCamera.country;
+    document.getElementById('result-detail').textContent = (me?.hints || 0) + ' hints used';
 
     // Leaderboard
     const lbSection = document.getElementById('result-leaderboard');
@@ -485,13 +486,13 @@ const MP = (() => {
     const countdownEl = document.getElementById('result-countdown');
     const valEl = document.getElementById('countdown-val');
     countdownEl.style.display = 'block';
-    let cd = 8;
+    let cd = data.reviewSeconds || 10;
     valEl.textContent = cd;
     if (resultCountdownTimer) clearInterval(resultCountdownTimer);
     resultCountdownTimer = setInterval(() => {
       cd--;
       valEl.textContent = cd;
-      if (cd <= 0) clearInterval(resultCountdownTimer);
+      if (cd <= 0) { clearInterval(resultCountdownTimer); resultCountdownTimer=null; valEl.textContent = '0'; }
     }, 1000);
   }
 
@@ -514,6 +515,6 @@ const MP = (() => {
 
   return {
     get socket() { return socket; },
-    connect, createRoom, joinRoom, setReady, forceStart, leaveRoom, sendChat,
+    connect, startSolo, createRoom, joinRoom, setReady, forceStart, leaveRoom, sendChat,
   };
 })();

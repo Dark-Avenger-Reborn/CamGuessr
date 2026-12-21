@@ -82,17 +82,7 @@ function createGlobalTiles() {
   return tiles;
 }
 
-function createDefaultClues(cam) {
-  const country = cam.country || 'Unknown country';
-  const region = cam.state || cam.region || cam.city || 'regional center';
-  return [
-    `Live roadway view in ${country}`,
-    `Urban and lane-layout hints point toward ${region}`,
-    'Vehicle direction and signage style can reveal traffic side',
-    'Architecture and street furniture narrow down the region',
-    'Use climate and daylight cues to estimate latitude'
-  ];
-}
+const {buildHints} = require('../server/rules');
 
 function normalizeCamera(raw) {
   const id = String(raw.id || raw.cameraId || '').trim();
@@ -109,7 +99,7 @@ function normalizeCamera(raw) {
     lat,
     lon,
     imgUrl: raw.imgUrl || null,
-    clues: Array.isArray(raw.clues) && raw.clues.length > 0 ? raw.clues : createDefaultClues(raw),
+    clues: buildHints({...raw, lat, lon}),
     provider: raw.provider || 'unknown'
   };
 }

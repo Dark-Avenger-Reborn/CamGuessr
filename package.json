@@ -1,21 +1,29 @@
 {
   "name": "camguessr",
-  "version": "1.0.0",
-  "description": "GeoGuessr-style game using public surveillance cameras",
+  "version": "4.0.0",
+  "description": "Open-source geography guessing game using public webcam snapshots",
   "main": "server/index.js",
   "scripts": {
     "start": "node server/index.js",
     "dev": "nodemon server/index.js",
-    "sync:cameras": "node scripts/sync-cameras.js"
+    "sync:cameras": "node scripts/sync-cameras.js",
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
     "dotenv": "^17.4.2",
     "express": "^4.18.2",
+    "leaflet": "^1.9.4",
     "node-fetch": "^2.7.0",
-    "socket.io": "^4.7.2"
+    "socket.io": "^4.7.2",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
   },
   "devDependencies": {
-    "nodemon": "^3.0.1"
+    "nodemon": "^3.0.1",
+    "socket.io-client": "^4.8.4"
+  },
+  "engines": {
+    "node": ">=18"
   }
 }
