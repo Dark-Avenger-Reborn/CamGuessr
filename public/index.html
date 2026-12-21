@@ -11,11 +11,10 @@
   <link rel="stylesheet" href="/vendor/fonts/orbitron/latin-400.css">
   <link rel="stylesheet" href="/vendor/fonts/orbitron/latin-700.css">
   <link rel="stylesheet" href="/vendor/fonts/orbitron/latin-900.css">
-  <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=4.1.1">
+  <link rel="stylesheet" href="css/style.css?v=4.1.2">
 </head>
 <body>
-<div class="scanline" aria-hidden="true"></div>
+
 
 <!-- ══════════════════ BOOT / MENU ══════════════════ -->
 <div id="boot-screen" class="screen active">
@@ -26,7 +25,7 @@
 ██║      ██╔══██║██║╚██╔╝██║██║   ██║██║   ██║██╔══╝  ╚════██║╚════██║██╔══██╗
 ╚██████╗ ██║  ██║██║ ╚═╝ ██║╚██████╔╝╚██████╔╝███████╗███████║███████║██║  ██║
  ╚═════╝ ╚═╝  ╚═╝╚═╝     ╚═╝ ╚═════╝  ╚═════╝ ╚══════╝╚══════╝╚══════╝╚═╝  ╚═╝</pre>
-    <h1 class="game-title">CAMGUESSR</h1>
+    <h1 class="visually-hidden">CamGuessr</h1>
     <p class="game-subtitle">[ GLOBAL CAMERA LOCATION CHALLENGE ]</p>
   </div>
 
@@ -47,7 +46,7 @@
     </button>
   </div>
 
-  <div class="ver-tag" id="ver-tag" style="display:none;">CAMGUESSR v4.1.1 · <a href="https://github.com/Dark-Avenger-Reborn/CamGuessr" target="_blank" rel="noopener noreferrer">Open source on GitHub</a></div>
+  <div class="ver-tag" id="ver-tag" style="display:none;">v4.1.2 · <a href="https://github.com/Dark-Avenger-Reborn/CamGuessr" target="_blank" rel="noopener noreferrer">Open source on GitHub</a></div>
 </div>
 
 <!-- ══════════════════ HOW TO PLAY ══════════════════ -->
@@ -70,11 +69,11 @@
     </div>
     <div class="howto-card">
       <div class="section-label">4. SCORE &amp; REVIEW</div>
-      <p>Earn 5,000 points within 10 km. Points decrease smoothly with distance: about 4,756 at 100 km, 2,884 at 1,000 km and 313 at 5,000 km. A default five-round game is worth 25,000 points. Review the actual location and your pin after every round. Solo players advance when ready.</p>
+      <p>Earn 5,000 points within 10 km. Points decrease smoothly with distance: about 4,756 at 100 km, 2,884 at 1,000 km and 313 at 5,000 km. A default five-round game is worth 25,000 points. Review the actual location and your pin after every round. Continue when ready.</p>
     </div>
     <div class="howto-card">
       <div class="section-label">5. CHALLENGE FRIENDS</div>
-      <p>Create a multiplayer room, share the six-character code and get ready. Everyone gets the same fixed snapshot and time limit. The round ends when all guesses are locked or time runs out, followed by a 10-second reveal. The highest total score wins.</p>
+      <p>Create a multiplayer room, share the six-character code and get ready. Everyone gets the same fixed snapshot and time limit. The round ends when all guesses are locked or time runs out, then review the result. Each player continues when ready; the next round starts when everyone has continued. The host can advance the room if a player is away. The highest total score wins.</p>
     </div>
     <div class="howto-card">
       <div class="section-label">FIELD TIPS</div>
@@ -82,8 +81,8 @@
     </div>
     <details class="howto-card data-credits">
       <summary class="section-label">DATA SOURCES &amp; CREDITS</summary>
-      <p>Webcams: <a href="https://www.windy.com/" target="_blank" rel="noopener noreferrer">Windy.com</a> · <a href="https://www.windy.com/webcams/add" target="_blank" rel="noopener noreferrer">add a webcam</a> and public road agencies. Camera sources are available on the round results.</p>
-      <p>Maps: <a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>. Country outlines: Natural Earth. Map libraries: Leaflet and MapLibre.</p>
+      <p>Webcams: <a href="https://www.windy.com/" target="_blank" rel="noopener noreferrer">Windy.com</a> · <a href="https://www.windy.com/webcams/add" target="_blank" rel="noopener noreferrer">add a webcam</a> and public road agencies. Camera sources are available on the round results. Contains information licensed under the <a href="https://www.ontario.ca/page/open-government-licence-ontario" target="_blank" rel="noopener noreferrer">Open Government Licence – Ontario</a>.</p>
+      <p>Maps: <a href="https://protomaps.com/" target="_blank" rel="noopener noreferrer">Protomaps (self-hosted)</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>. Country outlines: Natural Earth. Map libraries: Leaflet and MapLibre.</p>
     </details>
     <div class="howto-actions">
       <button class="ghost-btn" onclick="UI.showScreen('boot-screen')">← BACK TO MENU</button>
@@ -117,7 +116,7 @@
         <label for="sp-credits">HINT BUDGET<span>CREDITS</span></label>
         <div class="stepper" data-stepper>
           <button type="button" data-step="-1" aria-label="Decrease hint budget">−</button>
-          <input id="sp-credits" type="number" min="0" max="2000" step="100" value="500" readonly>
+          <input id="sp-credits" type="number" min="0" max="2000" step="50" value="500" readonly>
           <button type="button" data-step="1" aria-label="Increase hint budget">+</button>
         </div>
       </div>
@@ -173,7 +172,7 @@
         <label for="create-credits-input">HINT BUDGET<span>CREDITS</span></label>
         <div class="stepper" data-stepper>
           <button type="button" data-step="-1" aria-label="Decrease hint budget">−</button>
-          <input id="create-credits-input" type="number" min="0" max="2000" step="100" value="500" readonly>
+          <input id="create-credits-input" type="number" min="0" max="2000" step="50" value="500" readonly>
           <button type="button" data-step="1" aria-label="Increase hint budget">+</button>
         </div>
       </div>
@@ -224,9 +223,9 @@
 
     <div class="section-label" style="margin-top:20px;">CHAT</div>
     <div class="chat-box" id="lobby-chat"></div>
-    <div style="display:flex; gap:8px; margin-top:8px;">
-      <input class="mp-input" id="lobby-chat-input" placeholder="TYPE A MESSAGE..." style="flex:1;" onkeydown="if(event.key==='Enter') MP.sendChat()">
-      <button class="ghost-btn" onclick="MP.sendChat()" style="width:60px;">SEND</button>
+    <div class="chat-composer" style="margin-top:8px;">
+      <input class="mp-input" id="lobby-chat-input" aria-label="Chat message" placeholder="Type a message…" maxlength="120" onkeydown="if(event.key==='Enter') MP.sendChat()">
+      <button class="ghost-btn" onclick="MP.sendChat()">Send</button>
     </div>
   </div>
 </div>
@@ -278,7 +277,7 @@
       <div class="cam-corner tr"></div>
       <div class="cam-corner bl"></div>
       <div class="cam-corner br"></div>
-      <div class="camera-credit"><span>Webcams:</span> <a href="https://www.windy.com/" target="_blank" rel="noopener noreferrer">Windy.com</a> · <a href="https://www.windy.com/webcams/add" target="_blank" rel="noopener noreferrer">add a webcam</a></div>
+      <div class="camera-credit"><span>Webcams provided by</span> <a href="https://www.windy.com/" target="_blank" rel="noopener noreferrer">Windy.com</a> · <a href="https://www.windy.com/webcams/add" target="_blank" rel="noopener noreferrer">add a webcam</a></div>
       <!-- MP Players panel overlay -->
       <div class="mp-players-overlay" id="mp-players-overlay" style="display:none;">
         <div class="mpo-title">PLAYERS</div>
@@ -313,11 +312,11 @@
       </div>
 
       <!-- MP chat in game -->
-      <div id="game-chat-section" style="display:none; border-top:1px solid var(--border); flex-shrink:0;">
+      <div id="game-chat-section" class="game-chat-section" style="display:none;">
         <div class="chat-box small" id="game-chat"></div>
-        <div style="display:flex; gap:6px; padding:6px 10px;">
-          <input class="mp-input" id="game-chat-input" placeholder="MESSAGE..." style="flex:1; font-size:11px; padding:6px 10px;" onkeydown="if(event.key==='Enter') MP.sendChat()">
-          <button class="ghost-btn" onclick="MP.sendChat()" style="width:50px; font-size:11px; padding:6px;">TX</button>
+        <div class="chat-composer">
+          <input class="mp-input" id="game-chat-input" aria-label="Chat message" placeholder="Type a message…" maxlength="120" onkeydown="if(event.key==='Enter') MP.sendChat()">
+          <button class="ghost-btn" onclick="MP.sendChat()">Send</button>
         </div>
       </div>
 
@@ -365,8 +364,12 @@
       <div class="mp-players" id="result-lb-list"></div>
     </div>
 
-    <div id="result-countdown" class="result-countdown">Next round in <span id="countdown-val">10</span>s...</div>
-    <button class="submit-btn" id="next-round-btn" onclick="Game.nextRound()" style="display:none">Next round</button>
+    <div class="result-controls">
+      <div id="result-ready-status" aria-live="polite" hidden></div>
+      <button class="submit-btn" id="next-round-btn" onclick="Game.nextRound()" style="display:none">Next round</button>
+      <button class="ghost-btn" id="result-force-btn" onclick="MP.forceNextRound()" hidden>Continue for everyone (host)</button>
+      <button class="ghost-btn" id="result-leave-btn" onclick="Game.leave()" hidden>Leave match</button>
+    </div>
   </div>
 </div>
 
@@ -428,10 +431,10 @@
 <script src="/vendor/leaflet/leaflet.js" crossorigin=""></script>
 <script src="/vendor/maplibre/maplibre-gl.js?v=5.19.0"></script>
 <script src="/vendor/maplibre-leaflet/leaflet-maplibre-gl.js?v=0.1.4"></script>
-<script src="js/map.js?v=4.1.1"></script>
-<script src="js/ui.js?v=4.1.1"></script>
-<script src="js/game.js?v=4.1.1"></script>
-<script src="js/mp.js?v=4.1.1"></script>
-<script src="js/main.js?v=4.1.1"></script>
+<script src="js/map.js?v=4.1.2"></script>
+<script src="js/ui.js?v=4.1.2"></script>
+<script src="js/game.js?v=4.1.2"></script>
+<script src="js/mp.js?v=4.1.2"></script>
+<script src="js/main.js?v=4.1.2"></script>
 </body>
 </html>

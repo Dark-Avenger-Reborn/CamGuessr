@@ -8,7 +8,7 @@ const { randomBytes } = require('crypto');
 const { HINT_COSTS, validGuess, haversineDistance, calcPoints, normalizeSettings } = require('./rules');
 const { loadCatalog, createFrameLoader, candidatesFor } = require('./cameras');
 
-function createGameServer({catalog, frameLoader, reviewMs = 10000} = {}) {
+function createGameServer({catalog, frameLoader} = {}) {
   const app = express();
   const server = http.createServer(app);
   const io = new Server(server,{maxHttpBufferSize:8192});
@@ -27,6 +27,7 @@ function createGameServer({catalog, frameLoader, reviewMs = 10000} = {}) {
   const atlas=require('world-atlas/countries-110m.json');
   const outlines=require('topojson-client').feature(atlas,atlas.objects.countries);
   app.get('/api/world-outline',(_req,res)=>res.set('Cache-Control','public, max-age=86400').json(outlines));
+  require('./local-map').installLocalMap(app);
   app.use(express.static(path.join(__dirname,'../public')));
   app.get('/api/cameras/meta',(_req,res)=>res.json({total:cameras.length,countries:new Set(cameras.map(c=>c.country)).size,hasWindyKey:Boolean(key)}));
   app.get('/api/health',(_req,res)=>res.json({status:'ok',version:require('../package.json').version,eligibleCameras:cameras.length, rooms:rooms.size}));
@@ -45,8 +46,8 @@ function createGameServer({catalog, frameLoader, reviewMs = 10000} = {}) {
   function player(id,name,credits){return {id,name,credits,score:0,ready:false,guessed:false,guess:null,hints:0,roundResults:[]};}
   const emit = (room,event,data={})=>io.to(room.code).emit(event,data);
   function stop(room) {
-    clearInterval(room.timer); clearTimeout(room.advance); clearTimeout(room.expiry);
-    room.timer=room.advance=room.expiry=null;
+    clearInterval(room.timer); clearTimeout(room.expiry);
+    room.timer=room.expiry=null;
   }
   function destroy(room) {
     stop(room); if(room.frameId) frames.delete(room.frameId);
@@ -64,6 +65,7 @@ function createGameServer({catalog, frameLoader, reviewMs = 10000} = {}) {
     if(room.host===socket.id){room.host=room.players.keys().next().value;emit(room,'hostChanged',{newHost:room.host});}
     stateEvent(room,'playerLeft',{playerName:p.name});
     if(room.phase==='playing' && [...room.players.values()].every(p=>p.guessed)) endRound(room);
+    if(room.phase==='roundResult' && !room.solo && [...room.players.values()].every(p=>p.ready)) startRound(room);
   }
   function newRoom(socket,name,input,solo) {
     if(rooms.size>=100) return error(socket,'Server busy. Please try again shortly.');
@@ -89,7 +91,8 @@ function createGameServer({catalog, frameLoader, reviewMs = 10000} = {}) {
   async function startRound(room) {
     if(!['lobby','roundResult'].includes(room.phase))return;
     if(room.round+1>=room.settings.rounds)return endGame(room);
-    clearTimeout(room.advance); room.phase='loading'; renew(room);
+    room.phase='loading'; renew(room);
+    for(const p of room.players.values())p.ready=false;
     if(room.frameId){frames.delete(room.frameId);room.frameId=null;}
     emit(room,'roundLoading',{round:room.round+1,totalRounds:room.settings.rounds,roomState:publicState(room)});
     let found; try{found=await selectFrame(room);}catch{found=null;}
@@ -122,11 +125,12 @@ function createGameServer({catalog, frameLoader, reviewMs = 10000} = {}) {
       p.roundResults.push(result);
       return {...result,playerId:p.id,playerName:p.name,score:p.score};
     }).sort((a,b)=>b.score-a.score);
-    emit(room,'roundEnd',{round:room.round,actualCamera:actual,results,leaderboard:results,reviewSeconds:Math.ceil(reviewMs/1000)});
-    if(!room.solo)room.advance=setTimeout(()=>startRound(room),reviewMs);
+    for(const p of room.players.values())p.ready=false;
+    renew(room);
+    emit(room,'roundEnd',{round:room.round,actualCamera:actual,results,leaderboard:results,roomState:publicState(room)});
   }
   function endGame(room) {
-    clearInterval(room.timer);clearTimeout(room.advance);room.phase='finished';
+    clearInterval(room.timer);room.phase='finished';
     if(room.frameId){frames.delete(room.frameId);room.frameId=null;}
     for(const p of room.players.values())p.ready=false;
     room.finalLeaderboard=[...room.players.values()].map(({id,name,score,roundResults})=>({id,name,score,roundResults})).sort((a,b)=>b.score-a.score);
@@ -160,7 +164,18 @@ function createGameServer({catalog, frameLoader, reviewMs = 10000} = {}) {
       if([...r.players.values()].every(p=>p.ready))r.phase==='finished'?rematch(r):startRound(r);
     });
     socket.on('startGame',()=>{const r=getRoom();if(!r||r.host!==socket.id)return;r.phase==='finished'?rematch(r):r.phase==='lobby'&&startRound(r);});
-    socket.on('nextRound',()=>{const r=getRoom();if(r?.solo&&r.host===socket.id&&r.phase==='roundResult')startRound(r);});
+    socket.on('nextRound',input=>{
+      const r=getRoom(),p=r?.players.get(socket.id);
+      if(!p||r.phase!=='roundResult'||input?.round!==r.round||p.ready)return;
+      if(r.solo){if(r.host===socket.id)startRound(r);return;}
+      p.ready=true;
+      stateEvent(r,'roundReady');
+      if([...r.players.values()].every(v=>v.ready))startRound(r);
+    });
+    socket.on('forceNextRound',input=>{
+      const r=getRoom();
+      if(r&&!r.solo&&r.host===socket.id&&r.phase==='roundResult'&&input?.round===r.round&&r.players.get(socket.id)?.ready)startRound(r);
+    });
     socket.on('draftGuess',input=>{
       const r=getRoom(),p=r?.players.get(socket.id);
       if(r?.phase==='playing'&&p&&!p.guessed&&input?.round===r.round&&Date.now()<r.deadline&&validGuess(input.lat,input.lon))p.guess={lat:input.lat,lon:input.lon};
@@ -194,6 +209,6 @@ function createGameServer({catalog, frameLoader, reviewMs = 10000} = {}) {
 if(require.main===module){
   const port=process.env.PORT||3000;
   const game=createGameServer();
-  game.server.listen(port,()=>console.log('CamGuessr 4.1.0 listening on '+port));
+  game.server.listen(port,()=>console.log('CamGuessr '+require('../package.json').version+' listening on '+port));
 }
 module.exports={createGameServer};

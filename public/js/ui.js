@@ -111,6 +111,7 @@ const UI = (() => {
     div.className = 'chat-msg';
     const sender=document.createElement("span");sender.className="chat-name";sender.textContent=name+" > ";const message=document.createElement("span");message.className="chat-text";message.textContent=text;div.append(sender,message);
     box.appendChild(div);
+    while(box.childElementCount>100) box.firstElementChild.remove();
     box.scrollTop = box.scrollHeight;
   }
 

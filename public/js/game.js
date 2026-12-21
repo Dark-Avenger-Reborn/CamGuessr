@@ -149,11 +149,11 @@ const Game = (() => {
     $('res-location').textContent=cam.location+' · '+cam.country;
     UI.renderSource(cam);
     $('result-detail').textContent=`${me.hints} hint${me.hints===1?'':'s'} used · ${state.credits} credits remaining`;
-    $('result-countdown').style.display='none';$('next-round-btn').style.display='block';$('next-round-btn').disabled=false;
+    $('result-ready-status').hidden=true;$('result-force-btn').hidden=true;$('result-leave-btn').hidden=true;$('next-round-btn').style.display='block';$('next-round-btn').disabled=false;
     $('next-round-btn').textContent=data.round+1>=state.totalRounds?'View game summary':'Next round';
   }
   function nextRound(){
-    $('next-round-btn').disabled=true;MP.socket?.emit('nextRound');
+    $('next-round-btn').disabled=true;MP.socket?.emit('nextRound',{round:state.round});
   }
   function showFinalSP(leaderboard,roomState){
     stopRound();UI.showScreen('final-screen');

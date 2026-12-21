@@ -10,7 +10,7 @@ const cams=Array.from({length:8},(_,i)=>{const c={id:'internal-'+i,location:'Fix
 const wait=(socket,event,ms=3000)=>new Promise((resolve,reject)=>{const timeout=setTimeout(()=>{socket.off(event,fn);reject(Error('Timed out: '+event));},ms);function fn(payload){clearTimeout(timeout);resolve(payload);}socket.once(event,fn);});
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 async function setup(t,loader=async()=>frame,catalog=cams){
-  const game=createGameServer({catalog,frameLoader:loader,reviewMs:100});
+  const game=createGameServer({catalog,frameLoader:loader});
   await new Promise(resolve=>game.server.listen(0,'127.0.0.1',resolve));
   const base='http://127.0.0.1:'+game.server.address().port;
   const clients=[];
@@ -52,9 +52,9 @@ test('solo five-round game: server owns answer, image, hints, points, and no rep
     }
     const done=wait(s,'roundEnd');s.emit('submitGuess',{round:i,lat:c.lat,lon:c.lon});const result=await done;
     score+=5000;assert.equal(result.actualCamera.lat,c.lat);assert.equal(result.results[0].score,score);
-    if(i<4){const next=wait(s,'roundStart');s.emit('nextRound');start=await next;}
+    if(i<4){const next=wait(s,'roundStart');s.emit('nextRound',{round:i});start=await next;}
   }
-  const end=wait(s,'gameOver');s.emit('nextRound');const result=await end;assert.equal(result.leaderboard[0].score,25000);
+  const end=wait(s,'gameOver');s.emit('nextRound',{round:4});const result=await end;assert.equal(result.leaderboard[0].score,25000);
   assert.equal(result.leaderboard[0].roundResults.length,5);
 });
 test('multiplayer receives the identical frame, only reveals after lock, and supports rematch',async t=>{
@@ -70,7 +70,13 @@ test('multiplayer receives the identical frame, only reveals after lock, and sup
   assert.equal(game.rooms.get(code).phase,'playing');
   b.emit('draftGuess',{round:0,lat:0,lon:0});b.emit('submitGuess',{round:0,lat:0,lon:0});
   const [ra,rb]=await Promise.all([aEnd,bEnd]);assert.deepEqual(ra,rb);assert.equal(ra.results[0].pts,5000);
-  const finish=await wait(a,'gameOver');assert.equal(finish.leaderboard.length,2);
+  await pause(150);assert.equal(game.rooms.get(code).phase,'roundResult');
+  const ready=wait(a,'roundReady');a.emit('nextRound',{round:0});const readyState=(await ready).roomState;
+  assert.equal(readyState.players.filter(p=>p.ready).length,1);
+  b.emit('forceNextRound',{round:0});b.emit('nextRound',{round:99});await pause(30);
+  assert.equal(game.rooms.get(code).phase,'roundResult');
+  const finishWait=wait(a,'gameOver');b.emit('nextRound',{round:0});
+  const finish=await finishWait;assert.equal(finish.leaderboard.length,2);
   const rematch=wait(a,'roundStart');a.emit('startGame');assert.equal((await rematch).roomState.players[0].score,0);
 });
 test('time expiry scores latest pin and no pin scores zero',async t=>{
@@ -96,14 +102,25 @@ test('exact Windy ID queried rather than substituting nearby cameras',async()=>{
 });
 
 
-test('key-free detailed map assets and same-origin country fallback are available',async t=>{
+test('self-hosted map routes and same-origin country fallback are available',async t=>{
   const {base}=await setup(t);
   const page=await (await fetch(base+'/')).text();
   assert.ok(page.includes('js/map.js?v='+require('../package.json').version));
   const resources=['/vendor/leaflet/leaflet.js','/vendor/maplibre/maplibre-gl.js','/vendor/maplibre/maplibre-gl.css','/vendor/maplibre-leaflet/leaflet-maplibre-gl.js','/js/map.js'];
   for (const path of resources) assert.equal((await fetch(base+path)).status,200,path);
   const script=await (await fetch(base+'/js/map.js')).text();
-  assert.match(script,/https:\/\/tiles\.openfreemap\.org\/styles\/dark/);
+  assert.match(script,/\/api\/map\/style/);
+  assert.doesNotMatch(page+script,/tiles\.openfreemap\.org/);
+  const map=await (await fetch(base+'/api/map/status')).json();
+  assert.equal(map.provider,'local');
+  assert.equal((await fetch(base+'/api/map/tiles/99/0/0.mvt')).status,400);
+  const style=await fetch(base+'/api/map/style');
+  if(map.available){
+    assert.equal(style.status,200);
+    const spec=await style.json();
+    assert.ok(spec.sources.protomaps.tiles[0].startsWith('/api/map/tiles/'));
+    assert.equal((await fetch(base+'/api/map/tiles/0/0/0.mvt')).status,200);
+  }else assert.equal(style.status,503);
   assert.doesNotMatch(script,/cartocdn\.com/);
   const outline=await (await fetch(base+'/api/world-outline')).json();
   assert.equal(outline.type,'FeatureCollection');
@@ -113,7 +130,28 @@ test('key-free detailed map assets and same-origin country fallback are availabl
 
 
 test('setup accepts 15-second rounds and clamps game settings to safe limits',()=>{
-  assert.deepEqual(normalizeSettings({rounds:1,roundSeconds:15,startingCredits:100}),{rounds:1,roundSeconds:15,startingCredits:100});
+  assert.deepEqual(normalizeSettings({rounds:1,roundSeconds:15,startingCredits:150}),{rounds:1,roundSeconds:15,startingCredits:150});
   assert.deepEqual(normalizeSettings({rounds:0,roundSeconds:0,startingCredits:-100}),{rounds:1,roundSeconds:15,startingCredits:0});
   assert.deepEqual(normalizeSettings({rounds:99,roundSeconds:999,startingCredits:5000}),{rounds:10,roundSeconds:180,startingCredits:2000});
+});
+
+test('multiplayer advances only once when all are ready or a ready host explicitly continues',async t=>{
+  const {game,client}=await setup(t);
+  const a=await client(),b=await client();
+  const created=wait(a,'roomCreated');a.emit('createRoom',{name:'A',settings:{rounds:3}});const {code}=await created;
+  const joined=wait(b,'roomJoined');b.emit('joinRoom',{name:'B',code});await joined;
+  const start=wait(a,'roundStart');a.emit('startGame');await start;
+  const room=game.rooms.get(code);
+  for(let round=0;round<2;round++){
+    const end=wait(a,'roundEnd');a.emit('submitGuess',{round,lat:0,lon:0});b.emit('submitGuess',{round,lat:0,lon:0});await end;
+    assert.equal(room.phase,'roundResult');assert.ok([...room.players.values()].every(p=>!p.ready));
+    a.emit('forceNextRound',{round});await pause(20);assert.equal(room.phase,'roundResult');
+    const ready=wait(a,'roundReady');a.emit('nextRound',{round});await ready;
+    a.emit('nextRound',{round});await pause(20);assert.equal(room.phase,'roundResult');
+    const next=wait(a,'roundStart');
+    if(round===0)a.emit('forceNextRound',{round});else b.disconnect();
+    // Once B disconnects, the single remaining ready player advances automatically.
+    const data=await next;
+    assert.equal(data.round,round+1);assert.equal(room.phase,'playing');
+  }
 });

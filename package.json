@@ -1,6 +1,6 @@
 {
   "name": "camguessr",
-  "version": "4.1.1",
+  "version": "4.1.2",
   "description": "Open-source geography guessing game using public webcam snapshots",
   "main": "server/index.js",
   "scripts": {
@@ -13,12 +13,14 @@
     "@fontsource/orbitron": "5.3.1",
     "@fontsource/share-tech-mono": "5.3.1",
     "@maplibre/maplibre-gl-leaflet": "0.1.4",
+    "@protomaps/basemaps": "5.7.2",
     "cors": "^2.8.5",
     "dotenv": "^17.4.2",
     "express": "^4.18.2",
     "leaflet": "^1.9.4",
     "maplibre-gl": "5.19.0",
     "node-fetch": "^2.7.0",
+    "pmtiles": "4.2.1",
     "socket.io": "^4.7.2",
     "topojson-client": "^3.1.0",
     "world-atlas": "^2.0.2"

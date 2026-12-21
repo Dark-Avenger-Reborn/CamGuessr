@@ -41,14 +41,14 @@ const WorldMap = (() => {
         });return {...f,geometry:{type:'MultiPolygon',coordinates:unwrapped}};
       })};
       if(map.attributionControl && !map.getContainer().classList.contains('detailed-map-ready'))map.attributionControl.addAttribution('Natural Earth');
-      L.geoJSON(fixed,{pane:'outlinePane',style:{color:'#6c9b77',weight:0.8,fillColor:'#203729',fillOpacity:1},onEachFeature:(feature,layer)=>{
+      L.geoJSON(fixed,{pane:'outlinePane',style:{color:'#55788b',weight:0.8,fillColor:'#253b4c',fillOpacity:1},onEachFeature:(feature,layer)=>{
         const label=document.createElement('span');label.textContent=feature.properties?.name||'';layer.bindTooltip(label);
       }}).addTo(map);
     }).catch(()=>{});
   }
 
-  const MAP_STYLE = 'https://tiles.openfreemap.org/styles/dark';
-  const MAP_CREDIT = '<a href="https://openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>';
+  const MAP_STYLE = '/api/map/style';
+  const MAP_CREDIT = '<a href="https://protomaps.com/" target="_blank" rel="noopener">Protomaps</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>';
 
   // The locally hosted country outline is independent of the vector service.
   // Keep it visible until the detailed map has rendered, including on browsers
@@ -61,7 +61,7 @@ const WorldMap = (() => {
     pane.style.zIndex = '200';
     pane.style.opacity = '0';
     pane.style.pointerEvents = 'none';
-    let current = null, timeout = null, removed = false, credited = false, ready = false, resizeGeneration = 0;
+    let current = null, timeout = null, removed = false, credited = false, ready = false, resizeGeneration = 0, starting = false;
     const status = L.control({position:'topleft'});
     let button;
     status.onAdd = () => {
@@ -115,8 +115,8 @@ const WorldMap = (() => {
       dropLayer();
       showStatus('Outline map · retry', true);
     }
-    function start() {
-      if (removed || current) return;
+    async function start() {
+      if (removed || current || starting) return;
       if (!window.maplibregl || typeof L.maplibreGL !== 'function') {
         showStatus('Country outline map');
         return;
@@ -127,7 +127,22 @@ const WorldMap = (() => {
       if (!gl) { showStatus('Country outline map'); return; }
       gl.getExtension('WEBGL_lose_context')?.loseContext();
       showStatus('Loading detailed map…');
-      const layer = L.maplibreGL({style: MAP_STYLE, pane:'detailedMapPane',
+      starting = true;
+      let style;
+      try {
+        const response = await fetch(MAP_STYLE, { cache:'no-store' });
+        if (!response.ok) throw Error('Local map not provisioned');
+        style = await response.json();
+        // All vector tiles, glyphs, and sprites are same-origin.
+        style.glyphs = location.origin + style.glyphs;
+        style.sprite = location.origin + style.sprite;
+        for (const source of Object.values(style.sources)) source.tiles = source.tiles.map(url => location.origin + url);
+      } catch (_) {
+        if (!removed) showStatus('Outline map · retry', true);
+        return;
+      } finally { starting = false; }
+      if (removed) return;
+      const layer = L.maplibreGL({style, pane:'detailedMapPane',
         interactive:false, attributionControl:false, renderWorldCopies:false, minZoom:-1, maxPitch:0, padding:0});
       // If WebGL initialization throws partway through onAdd, Leaflet must
       // still be able to detach this layer and its event handlers safely.
@@ -264,8 +279,8 @@ const WorldMap = (() => {
     if (!gameGuessMarker) {
       gameGuessMarker = L.circleMarker(ll, {
         radius: 7,
-        color: '#00ff41',
-        fillColor: '#00ff41',
+        color: '#5de2a7',
+        fillColor: '#5de2a7',
         fillOpacity: 0.4,
         weight: 2
       }).addTo(gameMap);
@@ -349,7 +364,7 @@ const WorldMap = (() => {
     if (!map || !opts.actual) return;
 
     const boundsPoints = [];
-    const actualMarker = addResultPoint(map, opts.actual.lat, opts.actual.lon, '#00ff41', 'ACTUAL LOCATION');
+    const actualMarker = addResultPoint(map, opts.actual.lat, opts.actual.lon, '#5de2a7', 'ACTUAL LOCATION');
     boundsPoints.push(actualMarker.getLatLng());
 
     if (opts.results && Array.isArray(opts.results)) {
@@ -402,7 +417,7 @@ const WorldMap = (() => {
       if (!roundInfo || !roundInfo.actual) return;
 
       const actualLabel = `ROUND ${roundInfo.round} ACTUAL: ${roundInfo.actual.location || 'Unknown'}`;
-      const actualMarker = addResultPoint(map, roundInfo.actual.lat, roundInfo.actual.lon, '#00ff41', actualLabel);
+      const actualMarker = addResultPoint(map, roundInfo.actual.lat, roundInfo.actual.lon, '#5de2a7', actualLabel);
       boundsPoints.push(actualMarker.getLatLng());
 
       (roundInfo.guesses || []).forEach((entry) => {

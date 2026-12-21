@@ -10,7 +10,6 @@ const MP = (() => {
   let isHost = false;
   let currentPlayers = [];
   let hostId = null;
-  let resultCountdownTimer = null;
   let finalLeaderboard = [];
 
   function connect() {
@@ -36,6 +35,7 @@ const MP = (() => {
 
     // ── Room events ──
     socket.on('roomCreated', (data) => {
+      for(const id of ['lobby-chat','game-chat'])document.getElementById(id).replaceChildren();
       roomCode = data.code;
       isHost = true;
       hostId = socket.id;
@@ -44,6 +44,7 @@ const MP = (() => {
     });
 
     socket.on('roomJoined', (data) => {
+      for(const id of ['lobby-chat','game-chat'])document.getElementById(id).replaceChildren();
       roomCode = data.code;
       isHost = false;
       hostId = data.roomState.host;
@@ -60,7 +61,9 @@ const MP = (() => {
       currentPlayers = data.roomState.players;
       hostId = data.roomState.host;
       isHost = socket.id === hostId;
-      if (data.roomState.phase === 'finished' && document.getElementById('final-screen').classList.contains('active')) {
+      if (data.roomState.phase === 'roundResult' && document.getElementById('result-screen').classList.contains('active')) {
+        renderRoundReady(data.roomState);
+      } else if (data.roomState.phase === 'finished' && document.getElementById('final-screen').classList.contains('active')) {
         renderFinalRematch(data.roomState);
       } else {
         renderLobby(data.roomState);
@@ -73,7 +76,9 @@ const MP = (() => {
       currentPlayers = data.roomState.players;
       hostId = data.roomState.host;
       isHost = socket.id === hostId;
-      if (data.roomState.phase === 'finished' && document.getElementById('final-screen').classList.contains('active')) {
+      if (data.roomState.phase === 'roundResult' && document.getElementById('result-screen').classList.contains('active')) {
+        renderRoundReady(data.roomState);
+      } else if (data.roomState.phase === 'finished' && document.getElementById('final-screen').classList.contains('active')) {
         renderFinalRematch(data.roomState);
       } else {
         renderLobby(data.roomState);
@@ -100,7 +105,9 @@ const MP = (() => {
       currentPlayers = data.roomState.players;
       hostId = data.roomState.host;
       isHost = socket.id === hostId;
-      if (data.roomState.phase === 'finished' && document.getElementById('final-screen').classList.contains('active')) {
+      if (data.roomState.phase === 'roundResult' && document.getElementById('result-screen').classList.contains('active')) {
+        renderRoundReady(data.roomState);
+      } else if (data.roomState.phase === 'finished' && document.getElementById('final-screen').classList.contains('active')) {
         renderFinalRematch(data.roomState);
       } else {
         renderLobby(data.roomState);
@@ -108,10 +115,9 @@ const MP = (() => {
     });
 
     // ── Game events ──
-    socket.on('roundLoading', data=>{ if(resultCountdownTimer){clearInterval(resultCountdownTimer);resultCountdownTimer=null;} Game.roundLoading(data); });
+    socket.on('roundLoading', data=>Game.roundLoading(data));
     socket.on('cameraUnavailable', data => UI.toast(data.message, 'warn', 7000));
     socket.on('roundStart', (data) => {
-      if (resultCountdownTimer) { clearInterval(resultCountdownTimer); resultCountdownTimer = null; }
       currentPlayers = data.roomState?.players || [];
       const me = currentPlayers.find((p) => p.id === socket.id);
       if (me && Number.isFinite(me.credits)) {
@@ -135,7 +141,13 @@ const MP = (() => {
     });
 
     socket.on('roundEnd', (data) => {
+      currentPlayers=data.roomState.players;hostId=data.roomState.host;isHost=socket.id===hostId;
       if (Game.state.mode === 'sp') Game.result(data, socket.id); else showMPResult(data);
+    });
+
+    socket.on('roundReady', data=>{
+      currentPlayers=data.roomState.players;hostId=data.roomState.host;isHost=socket.id===hostId;
+      if(document.getElementById('result-screen').classList.contains('active'))renderRoundReady(data.roomState);
     });
 
     socket.on('gameOver', (data) => {
@@ -148,9 +160,7 @@ const MP = (() => {
     // ── Chat ──
     socket.on('chatMessage', (data) => {
       UI.addChatMessage('lobby-chat', data.name, data.text);
-      if (Game.state.mode === 'mp') {
-        UI.addChatMessage('game-chat', data.name, data.text);
-      }
+      UI.addChatMessage('game-chat', data.name, data.text);
     });
 
     // ── Clue ──
@@ -404,11 +414,6 @@ const MP = (() => {
   }
 
   function leaveRoom() {
-    if (resultCountdownTimer) {
-      clearInterval(resultCountdownTimer);
-      resultCountdownTimer = null;
-    }
-
     roomCode = null;
     if (socket) {
       socket.emit('leaveRoom');
@@ -436,7 +441,8 @@ const MP = (() => {
   function showMPResult(data) {
     Game.stopRound();
     UI.showScreen('result-screen');
-    document.getElementById('next-round-btn').style.display = 'none';
+    document.getElementById('next-round-btn').style.display = 'block';
+    document.getElementById('result-leave-btn').hidden=false;
 
     // Find my result
     const me = data.results.find(r => r.playerId === (socket ? socket.id : null));
@@ -445,7 +451,8 @@ const MP = (() => {
     const score = me ? me.score : 0;
 
     const header = document.getElementById('result-header');
-    if (pts >= 4000)      { header.textContent = '[ PRECISE INFILTRATION ]'; header.className = 'result-header great'; }
+    if (dist === null)   { header.textContent = '[ NO GUESS ]'; header.className = 'result-header fail'; }
+    else if (pts >= 4000) { header.textContent = '[ PRECISE GUESS ]'; header.className = 'result-header great'; }
     else if (pts >= 2000) { header.textContent = '[ SOLID ROUND ]'; header.className = 'result-header ok'; }
     else if (pts >= 500) { header.textContent = '[ NOT BAD ]'; header.className = 'result-header ok'; }
     else                  { header.textContent = '[ WAY OFF ]'; header.className = 'result-header fail'; }
@@ -456,7 +463,7 @@ const MP = (() => {
       actual: { lat: data.actualCamera.lat, lon: data.actualCamera.lon }
     });
 
-    document.getElementById('res-distance').textContent = dist !== null ? `${dist}km` : 'NO GUESS';
+    document.getElementById('res-distance').textContent = dist !== null ? `${dist.toLocaleString()} km` : 'NO GUESS';
     document.getElementById('res-points').textContent = `+${pts}`;
     document.getElementById('res-total').textContent = score;
     document.getElementById('res-location').textContent = data.actualCamera.location + ' · ' + data.actualCamera.country;
@@ -483,22 +490,27 @@ const MP = (() => {
       lbList.appendChild(row);
     });
 
-    // Countdown (server auto-advances in 8s)
-    const countdownEl = document.getElementById('result-countdown');
-    const valEl = document.getElementById('countdown-val');
-    countdownEl.style.display = 'block';
-    let cd = data.reviewSeconds || 10;
-    valEl.textContent = cd;
-    if (resultCountdownTimer) clearInterval(resultCountdownTimer);
-    resultCountdownTimer = setInterval(() => {
-      cd--;
-      valEl.textContent = cd;
-      if (cd <= 0) { clearInterval(resultCountdownTimer); resultCountdownTimer=null; valEl.textContent = '0'; }
-    }, 1000);
+    renderRoundReady(data.roomState);
+  }
+
+  function renderRoundReady(roomState) {
+    const ready=roomState.players.filter(p=>p.ready).length;
+    const me=roomState.players.find(p=>p.id===socket?.id);
+    const last=roomState.round+1>=roomState.totalRounds;
+    const status=document.getElementById('result-ready-status');
+    const next=document.getElementById('next-round-btn');
+    status.hidden=false;
+    status.textContent=`${ready}/${roomState.players.length} ready to continue`;
+    next.disabled=!!me?.ready;
+    next.textContent=me?.ready?'Waiting for players…':last?'View game summary':'Next round';
+    document.getElementById('result-force-btn').hidden=!(socket?.id===roomState.host && me?.ready && ready<roomState.players.length);
+  }
+
+  function forceNextRound() {
+    if(socket&&isHost)socket.emit('forceNextRound',{round:Game.state.round});
   }
 
   function showFinalMP(leaderboard, roomState = null) {
-    if (resultCountdownTimer) { clearInterval(resultCountdownTimer); resultCountdownTimer = null; }
     finalLeaderboard = Array.isArray(leaderboard) ? leaderboard : [];
     UI.showScreen('final-screen');
     document.getElementById('final-sp').style.display = 'none';
@@ -516,6 +528,6 @@ const MP = (() => {
 
   return {
     get socket() { return socket; },
-    connect, startSolo, createRoom, joinRoom, setReady, forceStart, leaveRoom, sendChat,
+    connect, startSolo, createRoom, joinRoom, setReady, forceStart, leaveRoom, sendChat, forceNextRound,
   };
 })();
